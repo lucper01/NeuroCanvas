@@ -413,3 +413,95 @@ button:focus-visible,input:focus-visible,select:focus-visible,
   .sidebar .nav-heading{margin-top:7px;margin-bottom:7px}
   .sidebar .side-bottom{padding-top:9px;padding-bottom:11px}
 }
+
+
+/* NeuroCanvas v0.7 | Clock Alignment and Scientific Integrity */
+.sync-workbench{display:flex;flex-direction:column;gap:14px;min-width:0}
+.sync-workbench>.panel{min-width:0}
+.sync-nav{display:flex;flex-wrap:wrap;gap:9px;padding-top:5px}
+.sync-nav button{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  min-height:42px;padding:10px 15px;border-radius:10px;border:1px solid #d5dfd8;
+  background:#f7faf6;color:#415a50;font-size:12px;font-weight:700;transition:background .15s}
+.sync-nav button[aria-selected="true"]{background:#e2f2eb;color:#125a49;border-color:#76b9a2;
+  box-shadow:inset 3px 0 #27816c}
+.sync-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(126px,1fr));gap:10px;
+  margin:12px 0 17px}
+.sync-stats>div{background:#f1f6f1;border:1px solid #dee7de;padding:12px 14px;
+  border-radius:12px;min-width:0}
+.sync-stats small{color:#688077;font-size:10px;display:block;font-weight:700;margin-bottom:8px}
+.sync-stats strong{font-family:Manrope,system-ui,sans-serif;font-size:21px;letter-spacing:-.7px;
+  font-variant-numeric:tabular-nums;color:#275f53}
+.sync-control-row{display:flex;align-items:flex-end;flex-wrap:wrap;gap:9px;margin:12px 0}
+.sync-control-row>label{display:flex;flex-direction:column;gap:5px;flex:0 1 240px;min-width:130px;
+  font-size:11px;font-weight:700;color:#597367}
+.sync-control-row>label>input,.sync-control-row>label>select{min-height:36px;border-radius:8px}
+.sync-control-row>button{display:inline-flex;align-items:center;gap:7px;min-height:36px}
+.sync-inline-note{font-size:11px;color:#8aa095;line-height:1.55;align-self:center}
+.sync-issues{display:flex;flex-direction:column;gap:8px;margin:12px 0 0}
+.sync-issue{border:1px solid #dce5df;border-left:3px solid #9aafa3;border-radius:10px;
+  padding:12px;display:flex;align-items:flex-start;gap:14px;background:#fcfdfc;min-width:0}
+.sync-issue.sync-critical{border-left-color:#c96c69}
+.sync-issue.sync-warning{border-left-color:#d6a25f}
+.sync-issue.sync-info{border-left-color:#6a9ec5}
+.sync-issue-text{min-width:0;flex:1}
+.sync-issue-text strong{font-size:12px;font-weight:800;color:#27463c;display:block;margin-bottom:5px}
+.sync-issue-text p{font-size:11px;color:#5a7169;line-height:1.6;margin:0}
+.sync-severity{display:inline-flex;gap:5px;align-items:center;white-space:nowrap;
+  border-radius:6px;padding:5px 7px;font-size:10px;font-weight:800}
+.sync-severity.sync-critical{background:#fae3e1;color:#99453e}
+.sync-severity.sync-warning{background:#fff1d8;color:#8d622c}
+.sync-severity.sync-info{background:#e4edf7;color:#416a97}
+.sync-residual-plot{width:100%;min-height:330px;border-radius:10px;overflow:hidden}
+.sync-method-warning{display:flex;align-items:flex-start;gap:9px;padding:6px 9px;
+  font-size:11px;color:#8b643e;line-height:1.6}
+.sync-method-warning svg{flex-shrink:0;margin-top:1px}
+.sync-table-wrap{max-height:430px;overflow:auto}
+.sync-table-wrap table{font-variant-numeric:tabular-nums}
+.sync-table-wrap td{white-space:nowrap}
+.sync-table-wrap td:nth-child(4){max-width:320px;overflow:hidden;text-overflow:ellipsis}
+.sync-table-wrap input[type="checkbox"]{accent-color:#478d77;width:16px;height:16px}
+.bids-output{padding:12px 14px;background:#f6faf7;border:1px solid #dce8df;
+  border-radius:12px;margin-top:12px}
+.bids-file-list{display:flex;flex-direction:column;gap:8px;margin:12px 0}
+.bids-file-list>div{display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:10px 13px;border-radius:9px;background:#fff;border:1px solid #e1e9e3}
+.bids-file-list>div>span{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}
+.bids-file-list strong{font-size:11px;color:#254c40}
+.bids-file-list small{font-size:10px;color:#769086}
+.bids-file-list button{display:inline-flex;gap:6px;align-items:center;flex-shrink:0}
+.theme-dark .sync-nav button{background:#192233;border-color:#364258;color:#bdcce6}
+.theme-dark .sync-nav button[aria-selected="true"]{background:linear-gradient(100deg,#353356,#24344f);
+  border-color:#837bd3;color:#ece9ff;box-shadow:inset 3px 0 #b8a4ff}
+.theme-dark .sync-stats>div{background:#1b2638;border:1px solid #39465e}
+.theme-dark .sync-stats small{color:#9baed0}
+.theme-dark .sync-stats strong{color:#b7aaff}
+.theme-dark .sync-control-row>label{color:#adc0dc}
+.theme-dark .sync-inline-note{color:#9faec7}
+.theme-dark .sync-issue{background:#192437;border:1px solid #37465f;border-left-width:3px}
+.theme-dark .sync-issue.sync-critical{border-left-color:#f58d93}
+.theme-dark .sync-issue.sync-warning{border-left-color:#dbb67b}
+.theme-dark .sync-issue.sync-info{border-left-color:#75b9ed}
+.theme-dark .sync-issue-text strong{color:#e8efff}
+.theme-dark .sync-issue-text p{color:#a7b9d1}
+.theme-dark .sync-severity.sync-critical{background:#462b3c;color:#ffc3c1}
+.theme-dark .sync-severity.sync-warning{background:#473b2c;color:#f6d29a}
+.theme-dark .sync-severity.sync-info{background:#293b53;color:#abd6ff}
+.theme-dark .sync-method-warning{color:#dfbb83}
+.theme-dark .sync-table-wrap{border-color:#37465e}
+.theme-dark .sync-table-wrap input[type="checkbox"]{accent-color:#a696ff}
+.theme-dark .bids-output{background:#1c293c;border-color:#40516d;color:#dbe7fd}
+.theme-dark .bids-file-list>div{background:#172236;border-color:#35435d}
+.theme-dark .bids-file-list strong{color:#e9edff}
+.theme-dark .bids-file-list small{color:#a5b4ce}
+@media(max-width:640px){
+  .sync-nav{display:grid;grid-template-columns:1fr}
+  .sync-nav button{justify-content:flex-start}
+  .sync-issue{flex-direction:column;gap:8px}
+  .sync-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .sync-stats strong{font-size:18px}
+  .sync-control-row>label{flex:1 1 100%;min-width:0}
+  .sync-control-row>button{flex:1 1 auto;justify-content:center}
+  .bids-file-list>div{align-items:flex-start;flex-direction:column}
+  .bids-file-list button{width:100%;justify-content:center}
+}
+@media(prefers-reduced-motion:reduce){.sync-nav button{transition:none}}
