@@ -10,6 +10,7 @@ The project is general-purpose and independent of any single experiment or resea
 | --- | --- |
 | Overview | Active recording, duration, sampling rate, channel count, recent signals and quick actions |
 | Batch Inventory | Inspect up to 150 EDF/BDF, BrainVision or CSV/TSV headers offline; review durations, channels, Fs, markers and companion files; export privacy-aware inventory CSV/JSON and open files for analysis |
+| Sync & Integrity Lab | Check sampling metadata, physical units, event timing, sample arrays, filter cutoff/preview integrity; align independent acquisition clocks with robust offset/drift models, visual residuals, manual anchor review and non-destructive corrected-event exports |
 | Signal Explorer | Channel selection, synchronized temporal traces, zoom/scroll, event annotations and unprocessed/processed comparison |
 | Signal Processing | High/low/band-pass, notch, baseline mean removal, linear detrending, rectification, EEG average referencing and a non-destructive operation history |
 | Frequency Lab | Single-sided FFT amplitude spectrum, Welch PSD, spectrograms and numerical integration of canonical EEG frequency bands |
@@ -19,7 +20,7 @@ The project is general-purpose and independent of any single experiment or resea
 | Trigger & Epoch Studio | Detect integer-coded TTL/status pulses; define code meanings and pooled experimental conditions; extract epochs, inspect paginated trials, review individual trials with reasons, view condition-average waveforms and trial heatmaps, and export scientific measurements |
 | Internationalization | Automatic French/English interface by browser language, manual overrides and compact/standard display personalization |
 | Learning Studio | Seeded synthetic EEG, ECG, EDA, respiration, EMG and trigger-code demonstrations with adjustable oscillation frequency and signal noise |
-| Export & Reproducibility | Raw/processed CSV, provenance JSON, locally restorable browser sessions, reusable and validated preprocessing recipe JSON, FR/EN self-contained printable HTML/JSON audit reports, trial decisions, condition measurements, trigger codebooks, epoch CSV/NPZ and PNG/SVG figures |
+| Export & Reproducibility | Raw/processed CSV, provenance JSON, locally restorable browser sessions, reusable preprocessing recipe JSON, FR/EN self-contained printable HTML/JSON audit reports, trial decisions, trigger codebooks, epoch CSV/NPZ, synchronization/alignment reports, conservative BIDS-oriented event/channel sidecars and PNG/SVG figures |
 
 **Browser mode** can open CSV/TSV, EDF, BioSemi BDF, BrainVision VHDR/EEG/VMRK companion files, and load/save local JSON sessions.
 
@@ -86,6 +87,30 @@ NeuroCanvas 0.6 adds **Batch Inventory**, **multichannel QC matrix**, **Processi
 - **Scientific reports:** export a standalone, bilingual HTML report that can be printed to PDF using the browser, plus a structured JSON report. Reports contain metadata, channel units, processing steps, events, manually marked exclusions, descriptive multichannel QC counts and scientific limitations. They contain no raw or processed signal arrays, and source filenames are hidden by default. **Filename masking alone is not anonymization**: event labels, notes and metadata may still identify a recording.
 
 See [OFFLINE_WORKFLOWS.md](docs/OFFLINE_WORKFLOWS.md) for interpretation and reproducibility.
+
+## Multimodal synchronization and acquisition integrity (v0.7)
+
+The new **Sync & Integrity Lab** operates offline and works with current
+recording metadata. It examines nominal Fs, sample/recording length, channel
+names and units, event timelines, processing cutoffs, and a bounded sample
+inspection when raw arrays are available in the browser.
+
+For independent acquisition systems, import matched timestamp pairs
+(`reference_s,device_s,label,included`) and optionally a secondary event log
+(`device_s,label,code,duration_s`). NeuroCanvas estimates a robust offset and
+affine clock drift, displays per-pair millisecond residuals, and lets the user
+reversibly exclude suspected mismatches. JSON and TSV exports retain original
+paired times, model settings and explicit warnings about extrapolation and
+hardware latency. **The algorithm does not shift original signal samples.**
+
+The export page now also prepares **BIDS-oriented sidecar metadata**
+(`events.tsv`, `channels.tsv`, JSON context, README). These files by
+themselves are **not a valid BIDS dataset**, and no raw data are silently
+included. Event labels are anonymized by default; review channel labels and
+timestamps for possible identifiers before sharing.
+
+See [Synchronization, Integrity & Interoperability](docs/SYNCHRONIZATION_AND_INTEGRITY.md)
+for mathematical assumptions, examples, validation scope and known limitations.
 
 ## Run the browser app
 

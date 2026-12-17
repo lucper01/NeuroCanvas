@@ -21,6 +21,8 @@ This list distinguishes the existing code from **future scope**. Nothing in this
 - All-channel temporal quality heatmap, per-channel flags and full QC window CSV.
 - Portable preprocessing recipes with explicit confirmation, channel-type safeguards and Nyquist validation.
 - Self-contained FR/EN HTML research audit reports and structured, sample-free JSON.
+- Offline Sync & Integrity Lab with sample/metadata consistency checks, robust affine clock alignment, manually reviewable anchors, safe CSV/TSV imports, extrapolation warnings and source-preserving exports.
+- Privacy-aware BIDS-oriented events/channels metadata sidecars (clearly not a complete BIDS dataset).
 
 ## Priority next (not yet implemented)
 
@@ -37,7 +39,7 @@ This list distinguishes the existing code from **future scope**. Nothing in this
 
 ## Later development
 
-- Multimodal acquisition synchronization and trigger alignment with drift correction.
+- Direct synchronization to independently verified hardware TTL/photodiode/respiratory events, clock-reset/discontinuity handling and residual uncertainty intervals.
 - BioSemi 128 and Biopac channel presets without project-specific assumptions.
 - Batch processing and reproducible YAML pipelines.
 - Provenance hashing, anonymization helper, controlled sharing and secure research storage.
