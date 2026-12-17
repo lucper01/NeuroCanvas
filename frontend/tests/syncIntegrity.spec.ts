@@ -50,7 +50,7 @@ test.describe('NeuroCanvas v0.7 scientific interoperability',()=>{
         buffer:Buffer.from('reference_s,device_s,label,included\n1.25,1.0,11,true\n2.25,2.0,12,true\n3.25,3.0,11,true')
       })
       await expect(studio.getByRole('heading',{name:'Estimation temporelle'})).toBeVisible()
-      await expect(studio.locator('.sync-table-wrap tbody tr')).toHaveCount(3)
+      await expect(studio.locator('.sync-table-wrap').last().locator('tbody tr')).toHaveCount(3)
 
       await navigate(page,isMobile,'Export & Reproducibility')
       await expect(page.getByRole('heading',{name:'Interopérabilité BIDS : événements et canaux'})).toBeVisible()
