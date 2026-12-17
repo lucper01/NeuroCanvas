@@ -54,7 +54,7 @@ test.describe('NeuroCanvas v0.7 scientific interoperability',()=>{
       await page.getByRole('button',{name:'Préparer les métadonnées'}).click()
       await expect(page.getByText('sub-anonymous_task-signals_events.tsv')).toBeVisible()
       const files=page.locator('.bids-file-list')
-      await expect(files.locator(':scope > div')).toHaveCount(4)
+      await expect(files.locator(':scope > div')).toHaveCount(5)
       const zipped=page.waitForEvent('download')
       await page.getByRole('button',{name:'Télécharger toutes les métadonnées (ZIP)'}).click()
       expect((await zipped).suggestedFilename()).toBe('sub-anonymous_task-signals_metadata.zip')
