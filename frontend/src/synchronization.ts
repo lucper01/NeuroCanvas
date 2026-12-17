@@ -30,7 +30,6 @@ const median=(values:number[]):number=>{
   const data=[...values].sort((a,b)=>a-b)
   return data.length%2===1?data[(data.length-1)/2]:(data[data.length/2-1]+data[data.length/2])/2
 }
-const bounded=(value:number,min:number,max:number)=>Math.max(min,Math.min(max,value))
 const safeField=(field:string)=>field.replace(/\t|\r|\n/g,' ').trim()
 export const tsvCell=(value:string|number|boolean|null|undefined)=>{
   if(value===null||value===undefined||value==='')return 'n/a'
