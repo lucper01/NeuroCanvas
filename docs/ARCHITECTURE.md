@@ -8,8 +8,12 @@ NeuroCanvas deliberately separates a **browser-based, offline-capable educationa
 
 - `src/App.tsx` : interface, module navigation, visualization, processing controls, annotations and exports.
 - `src/engine.ts` : deterministic synthetic generator, CSV/TSV reader, browser biquad previews, FFT, Welch, spectrogram and event-locked averages.
-- `src/api.ts` : typed requests to the local Python API.
-- `src/styles.css` : responsive light theme.
+- `src/api.ts` : typed requests to the optional local or selected shared Python API.
+- `src/synchronization.ts` : independent-clock affine timestamp alignment with robust estimation and auditable residuals.
+- `src/integrity.ts` : sampling/event/unit/pipeline checks and bounded sample integrity inspection.
+- `src/bidsExport.ts` : conservative BIDS-oriented event/channel metadata tables.
+- `src/SyncIntegrityPanel.tsx` : bilingual offline synchronization and integrity workbench.
+- `src/styles.css` : responsive Neural Night and Research Light themes.
 - `vite-plugin-pwa` : installability and caching for the static app.
 - Plotly : interactive charts, panning, scale and PNG/SVG outputs.
 
