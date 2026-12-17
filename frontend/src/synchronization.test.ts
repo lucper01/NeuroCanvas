@@ -51,6 +51,22 @@ describe('Robust clock synchronization',()=>{
     expect(()=>fitClock([{...anchors[0],reference_s:NaN}],'offset')).toThrow(/finite/)
     expect(()=>fitClock(anchors.map(a=>({...a,reference_s:-a.device_s+120})),'affine')).toThrow(/slope/)
   })
+  it('refuses crossed or duplicate clock anchors to prevent false synchrony',()=>{
+    const crossed=[
+      {id:'1',reference_s:1,device_s:1,label:'S11',included:true},
+      {id:'2',reference_s:3,device_s:2,label:'S12',included:true},
+      {id:'3',reference_s:2,device_s:3,label:'S13',included:true}
+    ]
+    expect(()=>fitClock(crossed,'affine')).toThrow(/Crossed/)
+    crossed[2].included=false
+    expect(()=>fitClock(crossed,'offset')).not.toThrow()
+    const short=[
+      {id:'a',reference_s:1,device_s:1,label:'A',included:true},
+      {id:'b',reference_s:2.001,device_s:2,label:'B',included:true},
+      {id:'c',reference_s:3.002,device_s:3,label:'C',included:true}
+    ]
+    expect(fitClock(short,'affine').warnings.join(' ')).toContain('Short anchor span')
+  })
   it('transforms event onsets/durations and reports extrapolation explicitly',()=>{
     const fit=fitClock(anchors,'affine')
     const corrected=correctDeviceEvents([
