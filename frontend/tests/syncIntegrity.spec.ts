@@ -24,7 +24,10 @@ test.describe('NeuroCanvas v0.7 scientific interoperability',()=>{
       await workbench.getByRole('button',{name:'Démonstration synthétique'}).click()
       await expect(workbench.getByRole('heading',{name:'Estimation temporelle'})).toBeVisible()
       await expect(workbench.locator('.sync-residual-plot .main-svg').first()).toBeVisible()
-      await expect(workbench.locator('.sync-table-wrap tbody tr')).toHaveCount(24)
+      await expect(workbench.getByRole('heading',{name:'Résidus par condition regroupée'})).toBeVisible()
+      await expect(workbench.getByText('Visual',{exact:true}).first()).toBeVisible()
+      await expect(workbench.locator('.sync-group-report').first().locator('tbody tr')).toHaveCount(3)
+      await expect(workbench.locator('.sync-table-wrap').last().locator('tbody tr')).toHaveCount(24)
       await workbench.getByRole('checkbox',{name:'Utiliser la paire demo-16'}).uncheck()
       await expect(workbench.getByText('23',{exact:true}).first()).toBeVisible()
 
