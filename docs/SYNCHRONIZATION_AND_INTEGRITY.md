@@ -98,6 +98,11 @@ median, mean, MAD and RMSE of residuals **per original label/code** to help
 identify uneven timestamp discrepancies across conditions. These measures
 do not by themselves identify a hardware transmission delay.
 
+Clock-anchor pairs must be **unique and monotonically ordered on both
+clocks**. Duplicated or crossed pairs are rejected to prevent a plausible but
+incorrect fitted model. The lab also flags drift estimates based on a short
+anchor span; drift estimation requires adequate observation time.
+
 For independent verification, apply a preplanned external reference fit in
 Python/NumPy or SciPy to known-good anchor pairs; agreement should be evaluated
 at the acquisition's timing resolution. **A model fit is not a hardware latency
