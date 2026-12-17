@@ -202,6 +202,14 @@ export function fitClock(anchors:Anchor[],mode:ClockMode):ClockFit{
     if(!isFiniteNumber(a.reference_s)||!isFiniteNumber(a.device_s)||
       a.reference_s<0||a.device_s<0)throw Error('Anchor times must be finite nonnegative numbers.')
   }
+  if(active.length>1){
+    const chronological=[...active].sort((a,b)=>a.device_s-b.device_s)
+    for(let i=1;i<chronological.length;i++){
+      if(chronological[i].device_s-chronological[i-1].device_s<=1e-10 ||
+         chronological[i].reference_s-chronological[i-1].reference_s<=1e-10)
+        throw Error('Crossed or duplicate clock anchors: verify correspondence order or device clock resets.')
+    }
+  }
   let scale=1,offset=median(active.map(a=>a.reference_s-a.device_s))
   if(mode==='affine'){
     scale=medianSlope(active)
@@ -240,6 +248,8 @@ export function fitClock(anchors:Anchor[],mode:ClockMode):ClockFit{
   const errors=activeResidual.map(Math.abs)
   const warnings:string[]=[]
   if(active.length<5&&mode==='affine')warnings.push('Fewer than five anchors: the drift fit is highly sensitive to pairing errors.')
+  if(mode==='affine'&&window_s[1]-window_s[0]<10)
+    warnings.push('Short anchor span (<10 s): ppm drift is poorly constrained over a longer recording.')
   if(Math.abs((scale-1)*1e6)>1000)
     warnings.push('Estimated drift exceeds 1,000 ppm. Check clock units and event matching.')
   if(activeResidual.some(r=>Math.abs(r-center)>threshold))
