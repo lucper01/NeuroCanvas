@@ -19,6 +19,7 @@ describe('Conservative BIDS-oriented sidecar packaging',()=>{
     expect(result.prefix).toBe('sub-anonymous_task-odors')
     expect(result.files.map(x=>x.name)).toEqual([
       'sub-anonymous_task-odors_events.tsv',
+      'sub-anonymous_task-odors_events.json',
       'sub-anonymous_task-odors_channels.tsv',
       'sub-anonymous_task-odors_metadata.json',
       'sub-anonymous_task-odors_README.txt'
@@ -27,19 +28,28 @@ describe('Conservative BIDS-oriented sidecar packaging',()=>{
     expect(events).toContain('onset\tduration\ttrial_type')
     expect(events).toContain('0.5\t0\tcode11\t11\t256')
     expect(events).not.toContain('maliciousformula')
-    const channels=result.files[1].content
+    const channels=result.files.find(x=>x.name.endsWith('_channels.tsv'))!.content
     expect(channels).toContain('EDA\tGSR\tµS\tbad')
+    expect(channels).toContain('Cz\tEEG\tµV\tn/a')
     expect(channels).toContain('TRIGGER\tTRIG')
-    const metadata=result.files[2].content
+    const metadata=result.files.find(x=>x.name.endsWith('_metadata.json'))!.content
     expect(metadata).not.toContain('personal_name')
     expect(JSON.parse(metadata).Provenance.anonymizedEventLabels).toBe(true)
-    expect(result.files[3].content).toContain('DO NOT constitute a valid BIDS dataset')
+    expect(result.files.find(x=>x.name.endsWith('_README.txt'))!.content).toContain('DO NOT constitute a valid BIDS dataset')
+  })
+  it('retains BIDS-valid pre-acquisition negative events and sorts event rows',()=>{
+    const r=recording()
+    r.events.push({time:-.1,duration:0,label:'Before',code:13})
+    const output=createBidsSidecars(r,{subject:'anon',task:'test',includeEventLabels:true})
+    const table=output.files.find(f=>f.name.endsWith('_events.tsv'))!.content
+    expect(table.split('\n')[1]).toContain('-0.1\t0\tBefore\t13\t-51')
+    expect(output.files.find(f=>f.name.endsWith('_events.json'))!.content).toContain('Event onset')
   })
   it('requires explicit opt-in to retain identifying original event labels',()=>{
     const result=createBidsSidecars(recording(),{subject:'anonymous',task:'demo',
       includeEventLabels:true})
     expect(result.files[0].content).toContain("'=maliciousformula")
-    expect(JSON.parse(result.files[2].content).Provenance.anonymizedEventLabels).toBe(false)
+    expect(JSON.parse(result.files.find(x=>x.name.endsWith('_metadata.json'))!.content).Provenance.anonymizedEventLabels).toBe(false)
   })
   it('rejects invalid BIDS entity identifiers, duplicate channel IDs and invalid event time',()=>{
     expect(()=>createBidsSidecars(recording(),{subject:'Jane Doe',task:'study',
