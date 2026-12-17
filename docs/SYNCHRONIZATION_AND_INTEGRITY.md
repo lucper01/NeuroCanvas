@@ -57,6 +57,12 @@ reference_s,device_s,label,included
 11.248,11.010,S 11,true
 ```
 
+Alternatively, import `reference_ms` and `device_ms` (or
+`device_ms`/`onset_ms` for secondary events); these values are explicitly
+converted from milliseconds to seconds. Semicolon-separated European CSVs may
+use decimal commas. ISO timestamps or absolute epoch dates are not directly
+accepted, to avoid timezone/clock-origin ambiguity.
+
 All times are nonnegative seconds from the relevant device clock. A pair
 is one physical event observed on **both** acquisition systems. The optional
 `included` field excludes suspicious pairs without deleting their values.
@@ -87,7 +93,10 @@ The scale starts from a median of pairwise slopes (Theil–Sen-like robust
 initialization), followed by an iterative Huber-weighted affine regression.
 Samples with atypical residuals remain included unless manually excluded.
 Residuals, RMSE, median absolute residual, maximum absolute residual, outlier
-indicators and fitted parameters are exported.
+indicators and fitted parameters are exported. The UI also gives a descriptive
+median, mean, MAD and RMSE of residuals **per original label/code** to help
+identify uneven timestamp discrepancies across conditions. These measures
+do not by themselves identify a hardware transmission delay.
 
 For independent verification, apply a preplanned external reference fit in
 Python/NumPy or SciPy to known-good anchor pairs; agreement should be evaluated
@@ -104,6 +113,8 @@ resets, drops samples or changes sampling frequency.
   fitted timestamps and residuals.
 - `neurocanvas_aligned_events.tsv`: predicted reference onsets, corrected
   durations, event codes, original timestamps and extrapolation flags.
+- `neurocanvas_residuals_by_condition.tsv`: descriptive residual summaries
+  per trigger label or condition (not hardware latency estimates).
 
 The corrected event list is **derived data**. Original acquisition samples,
 timestamps and recording metadata remain intact. Events outside the anchor
