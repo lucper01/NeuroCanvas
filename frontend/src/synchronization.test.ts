@@ -49,7 +49,7 @@ describe('Robust clock synchronization',()=>{
   it('rejects invalid anchors or non-increasing clock transforms',()=>{
     expect(()=>fitClock(anchors.map(a=>({...a,device_s:5})),'affine')).toThrow()
     expect(()=>fitClock([{...anchors[0],reference_s:NaN}],'offset')).toThrow(/finite/)
-    expect(()=>fitClock(anchors.map(a=>({...a,reference_s:-a.device_s+120})),'affine')).toThrow(/slope/)
+    expect(()=>fitClock(anchors.map(a=>({...a,reference_s:-a.device_s+120})),'affine')).toThrow(/Crossed|slope/)
   })
   it('refuses crossed or duplicate clock anchors to prevent false synchrony',()=>{
     const crossed=[
