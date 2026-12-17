@@ -95,8 +95,11 @@ Samples with atypical residuals remain included unless manually excluded.
 Residuals, RMSE, median absolute residual, maximum absolute residual, outlier
 indicators and fitted parameters are exported. The UI also gives a descriptive
 median, mean, MAD and RMSE of residuals **per original label/code** to help
-identify uneven timestamp discrepancies across conditions. These measures
-do not by themselves identify a hardware transmission delay.
+identify uneven timestamp discrepancies. The active trigger codebook is
+also used to **pool residuals across all trigger codes within a condition**,
+without losing per-code results or treating conditions as independent when
+they share codes. This grouping is descriptive; it does not by itself
+identify a hardware transmission delay.
 
 Clock-anchor pairs must be **unique and monotonically ordered on both
 clocks**. Duplicated or crossed pairs are rejected to prevent a plausible but
@@ -118,8 +121,11 @@ resets, drops samples or changes sampling frequency.
   fitted timestamps and residuals.
 - `neurocanvas_aligned_events.tsv`: predicted reference onsets, corrected
   durations, event codes, original timestamps and extrapolation flags.
-- `neurocanvas_residuals_by_condition.tsv`: descriptive residual summaries
-  per trigger label or condition (not hardware latency estimates).
+- `neurocanvas_residuals_by_label.tsv`: descriptive residual summaries
+  for each original trigger label.
+- `neurocanvas_residuals_by_condition.tsv`: descriptive summaries pooled
+  by the active codebook's experimental condition assignments. Overlapping
+  conditions can contain the same anchors; do not treat them as independent.
 
 The corrected event list is **derived data**. Original acquisition samples,
 timestamps and recording metadata remain intact. Events outside the anchor
