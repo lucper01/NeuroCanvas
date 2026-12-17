@@ -5,7 +5,7 @@ import type { RecordingInfo,LocalRecording } from './types'
 import type { Language } from './localization'
 import type { Anchor,ClockMode,ClockFit,ExternalEvent } from './synchronization'
 import { alignmentReport,anchorsTSV,correctDeviceEvents,correctedTSV,
-  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,residualByLabel,asTSV } from './synchronization'
+  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,residualByLabel,residualByCondition,asTSV } from './synchronization'
 import { exportIntegrityJSON,inspectIntegrity,integrityTSV } from './integrity'
 import type { IntegrityIssue,IntegritySeverity } from './integrity'
 import { VisualThemeContext } from './VisualThemeContext'
@@ -75,6 +75,8 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
   const fit=fitting.fit
   const corrected=useMemo(()=>fit?correctDeviceEvents(events,fit):[],[events,fit])
   const residualGroups=useMemo(()=>fit?residualByLabel(anchors,fit):[],[anchors,fit])
+  const conditionGroups=useMemo(()=>fit?residualByCondition(anchors,fit,
+    info.trigger_definitions||[]):[],[anchors,fit,info.trigger_definitions])
   const filtered=integrity.issues.filter(issue=>
     (severity==='all'||severity===issue.severity)&&
     (issue.title[locale]+' '+issue.detail[locale]).toLowerCase().includes(search.toLowerCase()))
@@ -117,7 +119,7 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
       const reference_s=knownOffset+knownScale*device_s+
         .00035*Math.sin(i*.8)+(i===16?.011:0)
       return {id:'demo-'+i,reference_s,device_s,label:'Stim '+([11,12,21][i%3]),
-        included:true}
+        code:[11,12,21][i%3],included:true}
     })
     setAnchors(pairs)
     setEvents(pairs.map(p=>({device_s:p.device_s,label:p.label,
@@ -134,7 +136,8 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
   const exportFit=()=>{
     if(!fit)return
     output('neurocanvas_clock_alignment.json',
-      JSON.stringify({...alignmentReport(anchors,fit,corrected),demo_data:demoMode},null,2),
+      JSON.stringify({...alignmentReport(anchors,fit,corrected),demo_data:demoMode,
+        residuals_by_label:residualGroups,residuals_by_condition:conditionGroups},null,2),
       'application/json')
   }
   const anchorPage=anchors.slice(page*40,(page+1)*40)
@@ -267,12 +270,12 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
           <ResidualPlot fit={fit} locale={locale}/>
           {residualGroups.length>0&&<div className="sync-group-report">
             <div className="panel-heading"><div>
-              <h4>{tr('Résidus par code / condition','Residuals by code / condition')}</h4>
+              <h4>{tr('Résidus par libellé de trigger','Residuals by trigger label')}</h4>
               <p>{tr('Variations descriptives, sans conclure à un délai matériel spécifique.',
                 'Descriptive differences only; not a measured channel- or condition-specific hardware delay.')}</p>
             </div></div>
             <div className="scroll-table sync-table-wrap"><table><thead><tr>
-              <th>{tr('Code / condition','Code / condition')}</th><th>N</th>
+              <th>{tr('Libellé','Label')}</th><th>N</th>
               <th>{tr('Médiane (ms)','Median (ms)')}</th><th>{tr('Écart médian absolu (ms)','Median absolute deviation (ms)')}</th>
               <th>RMSE (ms)</th>
             </tr></thead><tbody>
@@ -281,9 +284,29 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
                 <td>{fmt(group.mad_ms,3)}</td><td>{fmt(group.rmse_ms,3)}</td>
               </tr>)}
             </tbody></table></div>
+            <button className="outline" onClick={()=>output('neurocanvas_residuals_by_label.tsv',
+              asTSV(['label','n','mean_ms','median_ms','mad_ms','rmse_ms'],
+                residualGroups.map(g=>[g.label,g.n,g.mean_ms,g.median_ms,g.mad_ms,g.rmse_ms])))}>
+              <Download size={15}/>{tr('Exporter les résidus par libellé','Export per-label residuals')}</button>
+          </div>}
+          {conditionGroups.length>0&&<div className="sync-group-report">
+            <div className="panel-heading"><div>
+              <h4>{tr('Résidus par condition regroupée','Residuals by pooled experimental condition')}</h4>
+              <p>{tr('Regroupement basé sur le dictionnaire de triggers actif : plusieurs codes peuvent contribuer à une même condition.',
+                'Based on the active trigger codebook: multiple codes can contribute to one condition.')}</p>
+            </div></div>
+            <div className="scroll-table sync-table-wrap"><table><thead><tr>
+              <th>{tr('Condition','Condition')}</th><th>N</th>
+              <th>{tr('Médiane (ms)','Median (ms)')}</th><th>{tr('Écart médian absolu (ms)','MAD (ms)')}</th><th>RMSE (ms)</th>
+            </tr></thead><tbody>
+              {conditionGroups.map(group=><tr key={group.label}>
+                <td>{group.label}</td><td>{group.n}</td><td>{fmt(group.median_ms,3)}</td>
+                <td>{fmt(group.mad_ms,3)}</td><td>{fmt(group.rmse_ms,3)}</td>
+              </tr>)}
+            </tbody></table></div>
             <button className="outline" onClick={()=>output('neurocanvas_residuals_by_condition.tsv',
               asTSV(['condition','n','mean_ms','median_ms','mad_ms','rmse_ms'],
-                residualGroups.map(g=>[g.label,g.n,g.mean_ms,g.median_ms,g.mad_ms,g.rmse_ms])))}>
+                conditionGroups.map(g=>[g.label,g.n,g.mean_ms,g.median_ms,g.mad_ms,g.rmse_ms])))}>
               <Download size={15}/>{tr('Exporter les résidus par condition','Export per-condition residuals')}</button>
           </div>}
           {fit.warnings.map((message,i)=><p key={i} className="sync-method-warning">
