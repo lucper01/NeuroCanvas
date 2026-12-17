@@ -486,7 +486,7 @@ export default function App() {
     } catch (e) { error(e) }
   }
   const exportQC = () => saveBlob(JSON.stringify({
-    application:'NeuroCanvas', version:'0.6.0', recording: selectedLabel, sfreq,
+    application:'NeuroCanvas', version:'0.7.0', recording: selectedLabel, sfreq,
     exported_at:new Date().toISOString(), bad_channels:badChannels, bad_segments:badSegments,
     screening:qcReport, warning:'Marquages manuels, sans suppression des données brutes.'
   },null,2),'application/json','neurocanvas_artifact_review.json')
@@ -539,7 +539,7 @@ export default function App() {
       success('Événement enregistré.')
     } catch (e) { error(e) }
   }
-  const exportMeta = () => saveBlob(JSON.stringify({ application: 'NeuroCanvas', version: '0.6.0', created_at: new Date().toISOString(),
+  const exportMeta = () => saveBlob(JSON.stringify({ application: 'NeuroCanvas', version: '0.7.0', created_at: new Date().toISOString(),
     info, method: remote ? 'Python/SciPy/MNE/NeuroKit2' : 'JavaScript / educational preview',
     signal_units: info?.channels.map(c => ({ name: c.name, unit: c.unit, type: c.type })) }, null, 2), 'application/json', 'neurocanvas_provenance.json')
   const exportCSV = (raw = false) => {
@@ -804,7 +804,7 @@ export default function App() {
         </div>
       </header>
       <div className="workspace">
-        <div className="page-heading"><div className="eyebrow">NEUROSCIENCE WORKBENCH / V0.6</div>
+        <div className="page-heading"><div className="eyebrow">NEUROSCIENCE WORKBENCH / V0.7</div>
           <h1>{tab === 'overview' ? 'Your signal workspace' : TABS.find(x => x.id === tab)?.title}</h1>
           <p>{tab === 'overview' ? 'Explorer, comprendre et transformer des signaux biomédicaux dans un même environnement.'
             : TABS.find(x => x.id === tab)?.subtitle}</p>
