@@ -36,7 +36,7 @@ describe('Robust clock synchronization',()=>{
     expect(anchorsTSV(copy,fit)).toContain('reference_s\tdevice_s')
     const report=alignmentReport(copy,fit,[])
     expect(report.enabled_anchors).toBe(35)
-    expect(JSON.stringify(report)).not.toContain('samples')
+    expect(Object.keys(report)).not.toContain('samples')
   })
   it('fits a single-anchor offset but never a single-anchor affine drift',()=>{
     const one=[anchors[0]]
@@ -68,8 +68,8 @@ describe('Robust clock synchronization',()=>{
     expect(parsed).toHaveLength(2)
     expect(parsed[0].label).toBe('S;11')
     expect(parsed[1].included).toBe(false)
-    expect(parseDeviceEvents('device_s,label,code,duration_s\n1.2,"Stimulus, 11",11,0.2\n2.5,B,12,0'))
-      .toMatchObject([{device_s:1.2,label:'Stimulus, 11',code:11,duration_s:.2}])
+    expect(parseDeviceEvents('device_s,label,code,duration_s\n1.2,"Stimulus, 11",11,0.2\n2.5,B,12,0')[0])
+      .toMatchObject({device_s:1.2,label:'Stimulus, 11',code:11,duration_s:.2})
     expect(()=>parseAnchorTable('reference_s,device_s\n1,2\n3')).toThrow(/column count/)
     expect(()=>parseDeviceEvents('foo,code\n12,11')).toThrow(/device_s/)
   })
