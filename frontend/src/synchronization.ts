@@ -1,4 +1,4 @@
-import type { EventMark } from './types'
+import type { EventMark,TriggerDefinition } from './types'
 
 /**
  * Affine alignment of independent acquisition clocks. Never changes samples.
@@ -6,7 +6,7 @@ import type { EventMark } from './types'
  */
 export type ClockMode='offset'|'affine'
 export type Anchor={
-  id:string; reference_s:number; device_s:number; label:string; included:boolean
+  id:string; reference_s:number; device_s:number; label:string; included:boolean;code?:number
 }
 export type ExternalEvent={
   device_s:number; label:string; duration_s:number; code?:number
@@ -87,7 +87,8 @@ export function parseAnchorTable(text:string):Anchor[]{
   const dev=col(['device_s','device_time_s','secondary_s','device'])
   const refMs=col(['reference_ms','ref_ms','reference_time_ms'])
   const devMs=col(['device_ms','dev_ms','secondary_ms'])
-  const label=col(['label','code','event','condition'])
+  const label=col(['label','event','condition'])
+  const codeCol=col(['code','trigger','value'])
   const enabled=col(['included','use','keep'])
   if((ref<0&&refMs<0)||(dev<0&&devMs<0)||
     (ref>=0&&refMs>=0)||(dev>=0&&devMs>=0))
@@ -97,8 +98,15 @@ export function parseAnchorTable(text:string):Anchor[]{
     const reference_s=decimal(row[ref>=0?ref:refMs],i+2,'reference time')/(refMs>=0?1000:1)
     const device_s=decimal(row[dev>=0?dev:devMs],i+2,'device time')/(devMs>=0?1000:1)
     if(reference_s<0||device_s<0)throw Error('Anchor time cannot be negative (row '+(i+2)+').')
+    const text=label<0?'':safeField(row[label])
+    const encoded=codeCol>=0&&row[codeCol]?.trim()?Number(row[codeCol].trim()):NaN
+    const codeFromLabel=/^(?:s|r|t|stim|stimulus|trigger)?\s*(\d+)$/i.exec(text)
+    const code=Number.isSafeInteger(encoded)?encoded:
+      codeFromLabel?Number(codeFromLabel[1]):undefined
+    if(codeCol>=0&&row[codeCol]?.trim()&&!Number.isSafeInteger(encoded))
+      throw Error('Invalid event code at anchor row '+(i+2)+'.')
     return {
-      id:'csv-'+i,reference_s,device_s,label:label<0?'':safeField(row[label]),
+      id:'csv-'+i,reference_s,device_s,label:text,code,
       included:enabled<0?!0:!['false','0','no','non','exclude'].includes(row[enabled].trim().toLowerCase())
     }
   })
@@ -154,7 +162,7 @@ export function pairOrdinal(reference:EventMark[],external:ExternalEvent[]):{
     const other=group[n]
     anchors.push({
       id:'ord-'+anchors.length,reference_s:ev.time,device_s:other.device_s,
-      label:ev.label,included:true
+      label:ev.label,code:ev.code,included:true
     })
     used.set(code,n+1)
   }
@@ -300,10 +308,38 @@ export function residualByLabel(anchors:Anchor[],fit:ClockFit):ResidualGroup[]{
   }).sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).slice(0,100)
 }
 
+export function residualByCondition(anchors:Anchor[],fit:ClockFit,
+  definitions:TriggerDefinition[]):ResidualGroup[]{
+  const codeToConditions=new Map<number,string[]>()
+  for(const definition of definitions){
+    if(!Number.isSafeInteger(definition.code))continue
+    codeToConditions.set(definition.code,
+      [...new Set(definition.conditions.map(x=>x.trim()).filter(Boolean))])
+  }
+  const lookup=new Map(fit.residuals.map(x=>[x.id,x]))
+  const grouped=new Map<string,number[]>()
+  for(const anchor of anchors){
+    if(!anchor.included||anchor.code===undefined)continue
+    const residual=lookup.get(anchor.id)
+    if(!residual)continue
+    for(const condition of codeToConditions.get(anchor.code)||[]){
+      if(!grouped.has(condition))grouped.set(condition,[])
+      grouped.get(condition)!.push(residual.residual_ms)
+    }
+  }
+  return [...grouped].map(([label,values])=>{
+    const med=median(values)
+    return {label,n:values.length,
+      mean_ms:values.reduce((sum,value)=>sum+value,0)/values.length,
+      median_ms:med,mad_ms:median(values.map(v=>Math.abs(v-med))),
+      rmse_ms:Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length)}
+  }).sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).slice(0,100)
+}
+
 export function anchorsTSV(anchors:Anchor[],fit:ClockFit):string{
   const lookup=new Map(fit.residuals.map(x=>[x.id,x]))
-  return asTSV(['reference_s','device_s','label','included','fitted_reference_s','residual_ms','outlier'],
-    anchors.map(a=>[a.reference_s,a.device_s,a.label,a.included,
+  return asTSV(['reference_s','device_s','code','label','included','fitted_reference_s','residual_ms','outlier'],
+    anchors.map(a=>[a.reference_s,a.device_s,a.code??null,a.label,a.included,
       lookup.get(a.id)?.predicted_s,lookup.get(a.id)?.residual_ms,lookup.get(a.id)?.outlier]))
 }
 export function correctedTSV(events:CorrectedEvent[]):string{
@@ -322,7 +358,7 @@ export function alignmentReport(anchors:Anchor[],fit:ClockFit,events:CorrectedEv
     extrapolated_events:events.filter(e=>e.extrapolated).length,
     warnings:[...fit.warnings],
     anchors:anchors.map(a=>({
-      reference_s:a.reference_s,device_s:a.device_s,label:a.label,included:a.included,
+      reference_s:a.reference_s,device_s:a.device_s,code:a.code??null,label:a.label,included:a.included,
       residual_ms:fit.residuals.find(r=>r.id===a.id)?.residual_ms
     })),
     provenance:'No raw physiological samples. Independent acquisition clock mapping; not a measured physical transmission delay.'}
