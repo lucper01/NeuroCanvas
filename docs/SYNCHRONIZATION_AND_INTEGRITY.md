@@ -131,13 +131,13 @@ In **Export & Reproducibility**, prepare an event/channel metadata export.
 Provide pseudonymous alphanumeric subject/task identifiers and choose whether
 to include original event labels (off by default for privacy).
 
-The interface prepares four files, available separately or together as a
+The interface prepares five files, available separately or together as a
 single small, bounded ZIP archive (no additional network service):
 
 - `sub-<ID>_task-<TASK>_events.tsv`: event onset, duration, trial type, numeric
   code and sample index.
 - `sub-<ID>_task-<TASK>_channels.tsv`: channel names, sensor type,
-  *as-declared* physical units, quality-review status.
+  *as-declared* physical units, quality-review status; unknown/unreviewed channels are set to `n/a`, not presumed good.
 - `sub-<ID>_task-<TASK>_metadata.json`: source format, sampling frequency,
   duration, sample count and export provenance.
 - `sub-<ID>_task-<TASK>_README.txt`: scope and validation caveats.
