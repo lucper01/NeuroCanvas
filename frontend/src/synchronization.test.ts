@@ -1,7 +1,7 @@
 import { describe,expect,it } from 'vitest'
 import type { EventMark } from './types'
 import { alignmentReport,anchorsTSV,correctDeviceEvents,correctedTSV,
-  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,tsvCell } from './synchronization'
+  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,tsvCell,residualByLabel } from './synchronization'
 import type { Anchor } from './synchronization'
 
 describe('Robust clock synchronization',()=>{
@@ -90,6 +90,23 @@ describe('Robust clock synchronization',()=>{
     expect(paired.unmatchedReference).toBe(1)
     expect(paired.warnings.join(' ')).toContain('Repeated')
     expect(paired.warnings.join(' ')).toContain('Ordinal')
+  })
+  it('accepts millisecond time columns and European decimal CSV consistently',()=>{
+    const result=parseAnchorTable('reference_ms;device_ms;label\n1250,5;1000,5;A\n2250;2000;B')
+    expect(result[0].reference_s).toBeCloseTo(1.2505)
+    expect(result[0].device_s).toBeCloseTo(1.0005)
+    const events=parseDeviceEvents('onset_ms;trial_type;value;duration_ms\n1010;S 11;11;5\n2300;S 12;12;10')
+    expect(events[0]).toMatchObject({device_s:1.01,duration_s:.005,label:'S 11',code:11})
+    const bids=parseDeviceEvents('onset\tduration\ttrial_type\tvalue\n1.2\t0.2\tS 11\t11')
+    expect(bids[0]).toMatchObject({device_s:1.2,duration_s:.2,label:'S 11',code:11})
+  })
+  it('reports median residuals grouped by trigger condition without altering fit',()=>{
+    const fit=fitClock(anchors,'affine')
+    const groups=residualByLabel(anchors,fit)
+    expect(groups.map(g=>g.label).sort()).toEqual(['S 11','S 12'])
+    expect(groups.every(g=>g.n===18)).toBe(true)
+    expect(groups[0].rmse_ms).toBeGreaterThanOrEqual(0)
+    expect(fit.n).toBe(36)
   })
   it('protects formula-like text before TSV export',()=>{
     expect(tsvCell('=HYPERLINK("https://x")')).toMatch(/^'/)
