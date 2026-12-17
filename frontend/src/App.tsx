@@ -13,6 +13,7 @@ import QualityMatrixPanel from './QualityMatrixPanel'
 import BatchInventoryPanel from './BatchInventoryPanel'
 import SyncIntegrityPanel from './SyncIntegrityPanel'
 import { createBidsSidecars } from './bidsExport'
+import { archiveTextFiles } from './zipArchive'
 import type { BidsExport } from './bidsExport'
 import { auditQuality, qualityCSV } from './qualityMatrix'
 import { createProcessingRecipe, inspectProcessingRecipe } from './processingRecipe'
@@ -1203,6 +1204,16 @@ export default function App() {
             </div>
             {bidsBundle&&<div className="bids-output">
               <p>{locale==='fr'?'Préfixe proposé : ':'Suggested filename prefix: '}<code>{bidsBundle.prefix}</code></p>
+              <button className="primary" onClick={()=>{
+                try{
+                  const archive=archiveTextFiles(bidsBundle.files.map(file=>({
+                    name:file.name,content:file.content
+                  })))
+                  saveBlob(archive.buffer as ArrayBuffer,'application/zip',
+                    bidsBundle.prefix+'_metadata.zip')
+                }catch(e){error(e)}
+              }}><Download size={16}/>{locale==='fr'?
+                'Télécharger toutes les métadonnées (ZIP)':'Download all metadata (ZIP)'}</button>
               <div className="bids-file-list">{bidsBundle.files.map(file=>
                 <div key={file.name}><span><strong>{file.name}</strong><small>{file.description}</small></span>
                   <button className="outline" onClick={()=>saveBlob(file.content,file.mime,file.name)}>
