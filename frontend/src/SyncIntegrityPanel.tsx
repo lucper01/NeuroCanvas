@@ -220,6 +220,16 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
             <ArrowLeftRight size={15}/>{tr('Associer aux triggers courants','Match active recording triggers')}</button>
           <button className="outline" onClick={demo}>
             <Activity size={15}/>{tr('Démonstration synthétique','Synthetic demo')}</button>
+          <button className="outline" onClick={()=>output(
+            'neurocanvas_anchor_template.csv',
+            'reference_s,device_s,label,included\n1.25,1.00,S 11,true\n6.25,6.00,S 12,true\n11.25,11.00,S 11,true\n',
+            'text/csv;charset=utf-8')}>
+            <Download size={15}/>{tr('Modèle CSV · paires','Anchor CSV template')}</button>
+          <button className="outline" onClick={()=>output(
+            'neurocanvas_secondary_event_template.csv',
+            'device_s,label,code,duration_s\n1.00,S 11,11,0\n6.00,S 12,12,0\n11.00,S 11,11,0\n',
+            'text/csv;charset=utf-8')}>
+            <Download size={15}/>{tr('Modèle CSV · événements','Event CSV template')}</button>
           <input type="file" hidden ref={anchorsInput} accept=".csv,.tsv,text/csv,text/tab-separated-values"
             onChange={e=>{const file=e.target.files?.[0];if(file)void loadAnchors(file);e.target.value=''}}/>
           <input type="file" hidden ref={eventsInput} accept=".csv,.tsv,text/csv,text/tab-separated-values"
