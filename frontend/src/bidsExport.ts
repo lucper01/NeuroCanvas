@@ -31,7 +31,7 @@ function validate(info:RecordingInfo):void{
     names.add(normalized)
   }
   for(const ev of info.events){
-    if(!Number.isFinite(ev.time)||ev.time<0||!Number.isFinite(ev.duration)||ev.duration<0||
+    if(!Number.isFinite(ev.time)||!Number.isFinite(ev.duration)||ev.duration<0||
        ev.time>info.duration+1/info.sfreq)
       throw Error('Invalid event onset or duration; inspect acquisition integrity first.')
   }
@@ -45,21 +45,35 @@ export function createBidsSidecars(info:RecordingInfo,options:ExportOptions):Bid
   const warnings=[
     'BIDS-oriented metadata sidecars ONLY. These files are not a complete or validated BIDS dataset.',
     'No physiological samples or source filename are exported. Add an appropriate EEG/physio raw file, dataset_description and required sidecars, then run a BIDS Validator.',
-    'Channel labels and event timestamps can still contain identifying information. Review all generated files before sharing.'
+    'Channel labels and event timestamps can still contain identifying information. Review all generated files before sharing.',
+    'Unreviewed channels have status n/a (unknown), not good. This export does not certify their signal quality.'
   ]
   if((info.warnings||[]).some(w=>/tronc|trunc|preview|aperçu/i.test(w)))
     warnings.push('The acquisition is a truncated browser preview; these events/metadata may not cover the whole recording.')
+  const sortedEvents=[...info.events].sort((a,b)=>a.time-b.time)
   const events=asTSV(['onset','duration','trial_type','value','sample'],
-    info.events.map(event=>[
+    sortedEvents.map(event=>[
       event.time,event.duration,
       options.includeEventLabels?event.label:(event.code===undefined?'event':'code'+event.code),
       typeof event.code==='number'&&Number.isSafeInteger(event.code)?event.code:null,
       Math.round(event.time*info.sfreq)
     ]))
+  const eventsJSON={
+    onset:{LongName:'Event onset',Description:'Seconds relative to first stored sample',
+      Units:'s'},
+    duration:{LongName:'Event duration',Description:'Duration from onset',Units:'s'},
+    trial_type:{LongName:'Event category',Description:options.includeEventLabels?
+      'Original event label; review for personal identifiers before sharing.':
+      'Anonymized event category derived from numeric trigger code when available.'},
+    value:{LongName:'Original numeric event code',
+      Description:'Integer trigger value when present; n/a otherwise.'},
+    sample:{LongName:'Approximate onset sample index',
+      Description:'Rounded onset multiplied by nominal sampling frequency. May be negative for pre-recording events.'}
+  }
   const bad=new Set(info.bad_channels||[])
   const channels=asTSV(['name','type','units','status','status_description'],
     info.channels.map(ch=>[
-      ch.name,sensorType(ch.type),ch.unit||'n/a',bad.has(ch.name)?'bad':'good',
+      ch.name,sensorType(ch.type),ch.unit||'n/a',bad.has(ch.name)?'bad':'n/a',
       bad.has(ch.name)?'Manually marked in NeuroCanvas':'n/a'
     ]))
   const metadata={
@@ -82,6 +96,7 @@ export function createBidsSidecars(info:RecordingInfo,options:ExportOptions):Bid
     '', 'Generated for '+prefix+'.', '',
     'FILES',
     '- '+prefix+'_events.tsv: event onset, duration, labels, code and sample index.',
+    '- '+prefix+'_events.json: column descriptions and event category handling.',
     '- '+prefix+'_channels.tsv: channel identity, sensor type, reported units and review status.',
     '- '+prefix+'_metadata.json: recording-level descriptors and export context.','',
     'IMPORTANT',
@@ -99,6 +114,8 @@ export function createBidsSidecars(info:RecordingInfo,options:ExportOptions):Bid
   return {prefix,files:[
     {name:prefix+'_events.tsv',content:events,
       mime:'text/tab-separated-values;charset=utf-8',description:'Original event timeline'},
+    {name:prefix+'_events.json',content:JSON.stringify(eventsJSON,null,2)+'\n',
+      mime:'application/json',description:'Event column descriptions'},
     {name:prefix+'_channels.tsv',content:channels,
       mime:'text/tab-separated-values;charset=utf-8',description:'Channel metadata'},
     {name:prefix+'_metadata.json',content:JSON.stringify(metadata,null,2)+'\n',
