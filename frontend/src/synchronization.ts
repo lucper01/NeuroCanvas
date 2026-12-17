@@ -76,21 +76,26 @@ function tableData(source:string){
   return {rows,fields,col}
 }
 const decimal=(raw:string,row:number,column:string)=>{
-  const v=Number(raw.trim())
-  if(!raw.trim()||!Number.isFinite(v))throw Error('Invalid '+column+' at row '+row+'.')
+  const cleaned=raw.trim()
+  const v=Number(cleaned.includes(',')&&!cleaned.includes('.')?cleaned.replace(',','.'):cleaned)
+  if(!cleaned||!Number.isFinite(v))throw Error('Invalid '+column+' at row '+row+'.')
   return v
 }
 export function parseAnchorTable(text:string):Anchor[]{
   const {rows,col}=tableData(text)
   const ref=col(['reference_s','reference_time_s','ref_s','reference'])
   const dev=col(['device_s','device_time_s','secondary_s','device'])
+  const refMs=col(['reference_ms','ref_ms','reference_time_ms'])
+  const devMs=col(['device_ms','dev_ms','secondary_ms'])
   const label=col(['label','code','event','condition'])
   const enabled=col(['included','use','keep'])
-  if(ref<0||dev<0)throw Error('Anchor table needs reference_s and device_s columns.')
+  if((ref<0&&refMs<0)||(dev<0&&devMs<0)||
+    (ref>=0&&refMs>=0)||(dev>=0&&devMs>=0))
+    throw Error('Anchor table needs one reference_s/reference_ms and one device_s/device_ms column.')
   if(rows.length>1500)throw Error('At most 1,500 anchors are supported.')
   return rows.filter(r=>r.some(x=>x.trim())).map((row,i)=>{
-    const reference_s=decimal(row[ref],i+2,'reference_s')
-    const device_s=decimal(row[dev],i+2,'device_s')
+    const reference_s=decimal(row[ref>=0?ref:refMs],i+2,'reference time')/(refMs>=0?1000:1)
+    const device_s=decimal(row[dev>=0?dev:devMs],i+2,'device time')/(devMs>=0?1000:1)
     if(reference_s<0||device_s<0)throw Error('Anchor time cannot be negative (row '+(i+2)+').')
     return {
       id:'csv-'+i,reference_s,device_s,label:label<0?'':safeField(row[label]),
@@ -100,14 +105,18 @@ export function parseAnchorTable(text:string):Anchor[]{
 }
 export function parseDeviceEvents(text:string):ExternalEvent[]{
   const {rows,col}=tableData(text)
-  const at=col(['device_s','time_s','onset_s','timestamp_s','device_time_s'])
+  const at=col(['device_s','time_s','onset_s','onset','timestamp_s','device_time_s'])
+  const atMs=col(['device_ms','time_ms','onset_ms','timestamp_ms'])
   const lab=col(['label','event','trial_type','meaning'])
   const codeAt=col(['code','trigger','value'])
   const dur=col(['duration_s','duration'])
-  if(at<0)throw Error('Device event table needs a device_s (or time_s) column.')
+  const durMs=col(['duration_ms'])
+  if((at<0&&atMs<0)||(at>=0&&atMs>=0))
+    throw Error('Device event table needs exactly one device_s/time_s/onset or device_ms column.')
   return rows.filter(r=>r.some(x=>x.trim())).map((row,i)=>{
-    const device_s=decimal(row[at],i+2,'device_s')
-    const duration_s=dur>=0&&row[dur].trim()?decimal(row[dur],i+2,'duration_s'):0
+    const device_s=decimal(row[at>=0?at:atMs],i+2,'device time')/(atMs>=0?1000:1)
+    const duration_s=dur>=0&&row[dur].trim()?decimal(row[dur],i+2,'duration_s'):
+      durMs>=0&&row[durMs].trim()?decimal(row[durMs],i+2,'duration_ms')/1000:0
     if(device_s<0||duration_s<0)throw Error('Negative onset/duration at row '+(i+2)+'.')
     const label=lab<0?'':safeField(row[lab])
     let code:number|undefined
@@ -257,6 +266,30 @@ export function correctDeviceEvents(events:ExternalEvent[],fit:ClockFit):Correct
       extrapolated:ev.device_s<fit.window_s[0]||ev.device_s>fit.window_s[1]}
   })
 }
+export type ResidualGroup={
+  label:string;n:number;mean_ms:number;median_ms:number;mad_ms:number;rmse_ms:number
+}
+/** Descriptive residual grouping, not a sensor-latency measurement. */
+export function residualByLabel(anchors:Anchor[],fit:ClockFit):ResidualGroup[]{
+  const groups=new Map<string,number[]>()
+  const lookup=new Map(fit.residuals.map(r=>[r.id,r]))
+  for(const anchor of anchors){
+    if(!anchor.included)continue
+    const r=lookup.get(anchor.id)
+    if(!r)continue
+    const key=anchor.label.trim()||'unlabeled'
+    if(!groups.has(key))groups.set(key,[])
+    groups.get(key)!.push(r.residual_ms)
+  }
+  return [...groups].map(([label,values])=>{
+    const med=median(values)
+    return {label,n:values.length,
+      mean_ms:values.reduce((a,b)=>a+b,0)/values.length,
+      median_ms:med,mad_ms:median(values.map(v=>Math.abs(v-med))),
+      rmse_ms:Math.sqrt(values.reduce((sum,v)=>sum+v*v,0)/values.length)}
+  }).sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label)).slice(0,100)
+}
+
 export function anchorsTSV(anchors:Anchor[],fit:ClockFit):string{
   const lookup=new Map(fit.residuals.map(x=>[x.id,x]))
   return asTSV(['reference_s','device_s','label','included','fitted_reference_s','residual_ms','outlier'],
