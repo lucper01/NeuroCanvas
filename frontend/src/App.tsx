@@ -3,7 +3,7 @@ import type { ChangeEvent, ReactNode } from 'react'
 import Plotly from 'plotly.js-dist-min'
 import {
   Activity, BrainCircuit, ChartNoAxesCombined, CircleHelp, ClipboardList,
-  Database, Download, FileDown, FileUp, Filter, FlaskConical, FolderOpen, HeartPulse, Info,
+  ArrowLeftRight, Database, Download, FileDown, FileUp, Filter, FlaskConical, FolderOpen, HeartPulse, Info,
   Layers3, Menu, Monitor, Plus, RefreshCw, RotateCcw, Save, Settings2,
   ShieldCheck, SlidersHorizontal, Sparkles, Trash2, Wifi, WifiOff, X
 } from 'lucide-react'
@@ -11,6 +11,9 @@ import type { Evoked, LocalRecording, QCReport, RecordingInfo, Spectrum, Step, T
 import { qualityWindows, validateMarkedSegment } from './qc'
 import QualityMatrixPanel from './QualityMatrixPanel'
 import BatchInventoryPanel from './BatchInventoryPanel'
+import SyncIntegrityPanel from './SyncIntegrityPanel'
+import { createBidsSidecars } from './bidsExport'
+import type { BidsExport } from './bidsExport'
 import { auditQuality, qualityCSV } from './qualityMatrix'
 import { createProcessingRecipe, inspectProcessingRecipe } from './processingRecipe'
 import type { ProcessingRecipe } from './processingRecipe'
@@ -25,11 +28,12 @@ import TriggerStudio from './TriggerStudio'
 import NeuroDashboard from './NeuroDashboard'
 import { VisualThemeContext } from './VisualThemeContext'
 
-type Section = 'overview' | 'batch' | 'explorer' | 'processing' | 'frequency' | 'physiology' | 'advanced' | 'artifact' | 'triggers' | 'learning' | 'export' | 'help'
+type Section = 'overview' | 'batch' | 'sync' | 'explorer' | 'processing' | 'frequency' | 'physiology' | 'advanced' | 'artifact' | 'triggers' | 'learning' | 'export' | 'help'
 const TABS: { id: Section; title: string; subtitle: string; icon: typeof Activity }[] = [
   { id: 'overview', title: 'Overview', subtitle: 'Tableau de bord', icon: Layers3 },
   { id: 'explorer', title: 'Signal Explorer', subtitle: 'Exploration temporelle', icon: Activity },
   { id: 'batch', title: 'Batch Inventory', subtitle: 'Inventaire multi-acquisitions hors ligne', icon: FolderOpen },
+  { id: 'sync', title: 'Sync & Integrity Lab', subtitle: 'Horloges, horodatages et contrôles', icon: ArrowLeftRight },
   { id: 'processing', title: 'Signal Processing', subtitle: 'Pipeline non destructif', icon: SlidersHorizontal },
   { id: 'frequency', title: 'Frequency Lab', subtitle: 'Spectres & temps-fréquence', icon: ChartNoAxesCombined },
   { id: 'physiology', title: 'Neurophysiology', subtitle: 'ERP & biosignaux', icon: HeartPulse },
@@ -181,6 +185,10 @@ export default function App() {
     recipe:ProcessingRecipe;steps:Step[];warnings:string[]
   }|null>(null)
   const [recipeTitle, setRecipeTitle] = useState('My processing workflow')
+  const [bidsSubject,setBidsSubject] = useState('anonymous')
+  const [bidsTask,setBidsTask] = useState('signals')
+  const [bidsIncludeLabels,setBidsIncludeLabels] = useState(false)
+  const [bidsBundle,setBidsBundle] = useState<BidsExport|null>(null)
   const [redactSourceName, setRedactSourceName] = useState(true)
   const recipeInput = useRef<HTMLInputElement>(null)
   const [qcWindowSeconds, setQcWindowSeconds] = useState(2)
@@ -260,7 +268,7 @@ export default function App() {
     setChannel(newInfo.channels[0]?.name || '')
     setStart(0); setDuration(Math.min(10, newInfo.duration || 10))
     setEventLabel(newInfo.events[0]?.label || 'stimulus')
-    setQcReport(null); setQualityMatrix(null); setPendingRecipe(null);setExcludeMarked(false); setTraces([]); setRawTraces([]); setPsd(null); setFftData(null); setTfr(null); setEvoked(null); setPhysio(null); setAdvancedOutput(null)
+    setQcReport(null); setQualityMatrix(null); setPendingRecipe(null); setBidsBundle(null); setExcludeMarked(false); setTraces([]); setRawTraces([]); setPsd(null); setFftData(null); setTfr(null); setEvoked(null); setPhysio(null); setAdvancedOutput(null)
   }
   const loadDemo = () => { const rec = demo(demoRate, 40, alpha, noise, demoTone); activate(rec.info, null, rec); success('Démonstration synthétique chargée.') }
   const loadPythonDemo = async () => {
@@ -602,6 +610,18 @@ export default function App() {
         'Descriptive report exported without signal samples.')
     }catch(e){error(e)}finally{setBusy(false)}
   }
+  const prepareBids=()=>{
+    try{
+      if(!info)throw Error('No active recording.')
+      const bundle=createBidsSidecars(info,{
+        subject:bidsSubject,task:bidsTask,includeEventLabels:bidsIncludeLabels
+      })
+      setBidsBundle(bundle)
+      success(locale==='fr'?
+        'Métadonnées tabulaires préparées. Vérifier les fichiers avant diffusion.':
+        'Tabular metadata prepared. Review every file before sharing.')
+    }catch(e){setBidsBundle(null);error(e)}
+  }
   const exportSession = () => {
     if (remote) { error('Les sessions Python en mémoire ne sont pas sérialisées. Exporter les données CSV et la provenance JSON.'); return }
     saveBlob(JSON.stringify(record), 'application/json', 'neurocanvas_session.json')
@@ -870,6 +890,11 @@ export default function App() {
         {tab === 'batch' && <BatchInventoryPanel locale={locale}
           onOpen={files=>{void upload(files)}}/>}
 
+        {tab === 'sync' && info && <SyncIntegrityPanel
+          key={(remote||info.name)+'-'+info.samples}
+          info={info} record={remote?null:record} locale={locale}
+          success={success} error={error}/>}
+        
         {tab === 'processing' && <div className="columns-main">
           <Panel title="Processing pipeline" description="Traitements successifs, entièrement recalculés depuis le signal brut">
             <div className="toolbar"><label>Opération<select value={stepType} onChange={e => setStepType(e.target.value)}>
@@ -1154,6 +1179,37 @@ export default function App() {
             <Panel title="Portable session" description="Session autonome du navigateur">
               <div className="export-icon"><Save size={28}/></div><p>Sauvegarder tous les signaux bruts, événements et traitements dans un JSON réimportable.</p>
               <button className="outline" disabled={!!remote} onClick={exportSession}><Save size={16}/> Sauvegarder session</button></Panel></div>
+          <Panel title={locale==='fr'?'Interopérabilité BIDS : événements et canaux':
+              'BIDS interoperability: event and channel sidecars'}
+            description={locale==='fr'?
+              'Préparer un jeu de métadonnées compatible avec les tableaux BIDS, sans créer un faux jeu BIDS complet.':
+              'Create BIDS-oriented tabular metadata, not a purported complete BIDS dataset.'}>
+            <p className="note">{locale==='fr'?
+              'Aucun signal physiologique n’est inclus. Vérifier les libellés, les unités et les événements. Un export BIDS complet nécessite les fichiers bruts et une validation indépendante.':
+              'No raw physiological samples are included. Review channel labels, units and events. A full BIDS dataset requires raw data and independent validation.'}</p>
+            <div className="toolbar">
+              <label>{locale==='fr'?'Sujet pseudonyme':'Pseudonymous subject ID'}
+                <input value={bidsSubject} maxLength={48}
+                  onChange={e=>{setBidsSubject(e.target.value);setBidsBundle(null)}}/></label>
+              <label>{locale==='fr'?'Tâche':'Task label'}
+                <input value={bidsTask} maxLength={48}
+                  onChange={e=>{setBidsTask(e.target.value);setBidsBundle(null)}}/></label>
+              <label className="toggle"><input type="checkbox" checked={bidsIncludeLabels}
+                onChange={e=>{setBidsIncludeLabels(e.target.checked);setBidsBundle(null)}}/>
+                {locale==='fr'?'Inclure les libellés originaux des événements (vérifier les données personnelles)':
+                  'Include original event labels (review personal information)'}</label>
+              <button className="primary" onClick={prepareBids}><FileDown size={16}/>
+                {locale==='fr'?'Préparer les métadonnées':'Prepare metadata'}</button>
+            </div>
+            {bidsBundle&&<div className="bids-output">
+              <p>{locale==='fr'?'Préfixe proposé : ':'Suggested filename prefix: '}<code>{bidsBundle.prefix}</code></p>
+              <div className="bids-file-list">{bidsBundle.files.map(file=>
+                <div key={file.name}><span><strong>{file.name}</strong><small>{file.description}</small></span>
+                  <button className="outline" onClick={()=>saveBlob(file.content,file.mime,file.name)}>
+                    <Download size={15}/>{locale==='fr'?'Télécharger':'Download'}</button></div>)}</div>
+              <p className="note">{bidsBundle.warnings.join(' ')}</p>
+            </div>}
+          </Panel>
           <Panel title="Rapport scientifique reproductible"
             description="Générer un audit descriptif autonome, lisible hors ligne et imprimable">
             <div className="audit-export-layout">
