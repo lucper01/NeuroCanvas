@@ -53,7 +53,7 @@ export function createBidsSidecars(info:RecordingInfo,options:ExportOptions):Bid
     info.events.map(event=>[
       event.time,event.duration,
       options.includeEventLabels?event.label:(event.code===undefined?'event':'code'+event.code),
-      Number.isSafeInteger(event.code)?event.code:null,
+      typeof event.code==='number'&&Number.isSafeInteger(event.code)?event.code:null,
       Math.round(event.time*info.sfreq)
     ]))
   const bad=new Set(info.bad_channels||[])
