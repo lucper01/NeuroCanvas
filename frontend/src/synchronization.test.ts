@@ -1,7 +1,7 @@
 import { describe,expect,it } from 'vitest'
 import type { EventMark } from './types'
 import { alignmentReport,anchorsTSV,correctDeviceEvents,correctedTSV,
-  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,tsvCell,residualByLabel } from './synchronization'
+  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,tsvCell,residualByLabel,residualByCondition } from './synchronization'
 import type { Anchor } from './synchronization'
 
 describe('Robust clock synchronization',()=>{
@@ -123,6 +123,20 @@ describe('Robust clock synchronization',()=>{
     expect(groups.every(g=>g.n===18)).toBe(true)
     expect(groups[0].rmse_ms).toBeGreaterThanOrEqual(0)
     expect(fit.n).toBe(36)
+  })
+  it('correctly pools distinct trigger codes into the same experimental condition',()=>{
+    const coded=anchors.map(a=>({...a,code:a.label==='S 11'?11:12}))
+    const fit=fitClock(coded,'affine')
+    const definitions=[
+      {code:11,meaning:'Standard',conditions:['Visual','Baseline']},
+      {code:12,meaning:'Deviant',conditions:['Visual']}
+    ]
+    const groups=residualByCondition(coded,fit,definitions)
+    expect(groups.find(g=>g.label==='Visual')?.n).toBe(36)
+    expect(groups.find(g=>g.label==='Baseline')?.n).toBe(18)
+    expect(groups).toHaveLength(2)
+    expect(residualByCondition(coded,fit,[])).toEqual([])
+    expect(anchorsTSV(coded,fit)).toContain('code\tlabel')
   })
   it('protects formula-like text before TSV export',()=>{
     expect(tsvCell('=HYPERLINK("https://x")')).toMatch(/^'/)
