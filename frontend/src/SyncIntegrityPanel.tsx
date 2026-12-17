@@ -5,7 +5,7 @@ import type { RecordingInfo,LocalRecording } from './types'
 import type { Language } from './localization'
 import type { Anchor,ClockMode,ClockFit,ExternalEvent } from './synchronization'
 import { alignmentReport,anchorsTSV,correctDeviceEvents,correctedTSV,
-  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents } from './synchronization'
+  fitClock,pairOrdinal,parseAnchorTable,parseDeviceEvents,residualByLabel,asTSV } from './synchronization'
 import { exportIntegrityJSON,inspectIntegrity,integrityTSV } from './integrity'
 import type { IntegrityIssue,IntegritySeverity } from './integrity'
 import { VisualThemeContext } from './VisualThemeContext'
@@ -74,6 +74,7 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
   },[anchors,model])
   const fit=fitting.fit
   const corrected=useMemo(()=>fit?correctDeviceEvents(events,fit):[],[events,fit])
+  const residualGroups=useMemo(()=>fit?residualByLabel(anchors,fit):[],[anchors,fit])
   const filtered=integrity.issues.filter(issue=>
     (severity==='all'||severity===issue.severity)&&
     (issue.title[locale]+' '+issue.detail[locale]).toLowerCase().includes(search.toLowerCase()))
@@ -224,8 +225,8 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
           <input type="file" hidden ref={eventsInput} accept=".csv,.tsv,text/csv,text/tab-separated-values"
             onChange={e=>{const file=e.target.files?.[0];if(file)void loadEvents(file);e.target.value=''}}/>
         </div>
-        <p className="note">{tr('Format paires : reference_s,device_s,label,included. Format événements secondaires : device_s,label,code,duration_s.',
-          'Anchor format: reference_s,device_s,label,included. Device event format: device_s,label,code,duration_s.')}</p>
+        <p className="note">{tr('Format paires : reference_s/device_s (ou reference_ms/device_ms), label, included. Événements : device_s (ou device_ms), label, code, duration_s. Les nombres décimaux avec virgule sont acceptés dans les CSV séparés par point-virgule.',
+          'Anchor format: reference_s/device_s (or reference_ms/device_ms), label, included. Device events: device_s (or device_ms), label, code, duration_s. Decimal commas are accepted in semicolon-delimited CSV.')}</p>
         <div className="sync-control-row">
           <label>{tr('Modèle temporel','Time model')}
             <select value={model} onChange={e=>setModel(e.target.value as ClockMode)}>
@@ -254,6 +255,27 @@ export default function SyncIntegrityPanel({info,record,locale,success,error}:Pr
             <div><small>{tr('Résidus atypiques','Outlier residuals')}</small><strong>{fit.outliers}</strong></div>
           </div>
           <ResidualPlot fit={fit} locale={locale}/>
+          {residualGroups.length>0&&<div className="sync-group-report">
+            <div className="panel-heading"><div>
+              <h4>{tr('Résidus par code / condition','Residuals by code / condition')}</h4>
+              <p>{tr('Variations descriptives, sans conclure à un délai matériel spécifique.',
+                'Descriptive differences only; not a measured channel- or condition-specific hardware delay.')}</p>
+            </div></div>
+            <div className="scroll-table sync-table-wrap"><table><thead><tr>
+              <th>{tr('Code / condition','Code / condition')}</th><th>N</th>
+              <th>{tr('Médiane (ms)','Median (ms)')}</th><th>{tr('Écart médian absolu (ms)','Median absolute deviation (ms)')}</th>
+              <th>RMSE (ms)</th>
+            </tr></thead><tbody>
+              {residualGroups.map(group=><tr key={group.label}>
+                <td>{group.label}</td><td>{group.n}</td><td>{fmt(group.median_ms,3)}</td>
+                <td>{fmt(group.mad_ms,3)}</td><td>{fmt(group.rmse_ms,3)}</td>
+              </tr>)}
+            </tbody></table></div>
+            <button className="outline" onClick={()=>output('neurocanvas_residuals_by_condition.tsv',
+              asTSV(['condition','n','mean_ms','median_ms','mad_ms','rmse_ms'],
+                residualGroups.map(g=>[g.label,g.n,g.mean_ms,g.median_ms,g.mad_ms,g.rmse_ms])))}>
+              <Download size={15}/>{tr('Exporter les résidus par condition','Export per-condition residuals')}</button>
+          </div>}
           {fit.warnings.map((message,i)=><p key={i} className="sync-method-warning">
             <TriangleAlert size={14}/>{message}</p>)}
           {corrected.filter(e=>e.extrapolated).length>0&&<p className="sync-method-warning">
