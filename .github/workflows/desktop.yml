@@ -1,0 +1,121 @@
+name: Build NeuroCanvas Desktop packages
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "NeuroCanvas.spec"
+      - "scripts/package_desktop.py"
+      - ".github/workflows/desktop.yml"
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "frontend/**"
+      - "NeuroCanvas.spec"
+      - "scripts/package_desktop.py"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Bundle ${{ matrix.archive }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            kind: windows
+            archive: NeuroCanvas-Windows-x64.zip
+          - os: macos-15-intel
+            kind: mac
+            archive: NeuroCanvas-macOS-Intel.zip
+          - os: macos-14
+            kind: mac
+            archive: NeuroCanvas-macOS-AppleSilicon.zip
+          - os: ubuntu-24.04
+            kind: linux
+            archive: NeuroCanvas-Linux-x64.tar.gz
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Build all-in-one React interface
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+
+      - name: Install scientific Python and standalone packager
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r backend/requirements.txt "pyinstaller>=6.15,<7"
+
+      - name: Build bundled Python executable
+        run: python -m PyInstaller --noconfirm --clean NeuroCanvas.spec
+
+      - name: Validate actual bundled engine and local interface
+        shell: bash
+        run: |
+          if [ "${{ matrix.kind }}" = "mac" ]; then
+            python -c "import subprocess;subprocess.run(['dist/NeuroCanvas.app/Contents/MacOS/NeuroCanvas','--self-test'],check=True,timeout=240)"
+          elif [ "${{ matrix.kind }}" = "windows" ]; then
+            python -c "import subprocess;subprocess.run(['dist/NeuroCanvas/NeuroCanvas.exe','--self-test'],check=True,timeout=240)"
+          else
+            python -c "import subprocess;subprocess.run(['dist/NeuroCanvas/NeuroCanvas','--self-test'],check=True,timeout=240)"
+          fi
+
+      - name: Package portable release and SHA256
+        run: python scripts/package_desktop.py --platform ${{ matrix.kind }} --archive ${{ matrix.archive }}
+
+      - name: Upload install-free distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ matrix.kind }}-${{ matrix.os }}
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+  release:
+    name: Publish v0.8.0 downloadable packages
+    needs: [package]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: package-*
+          path: release
+          merge-multiple: true
+      - name: Release tested local distributions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v0.8.0"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" release/* --clobber
+          else
+            gh release create "$tag" release/* --target "$GITHUB_SHA" \
+              --title "NeuroCanvas 0.8 · Complete offline desktop workbench" \
+              --notes-file docs/DESKTOP_PACKAGE.md
+          fi
