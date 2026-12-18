@@ -37,7 +37,7 @@ jobs:
           - os: macos-15-intel
             kind: mac
             archive: NeuroCanvas-macOS-Intel.zip
-          - os: macos-14
+          - os: macos-15
             kind: mac
             archive: NeuroCanvas-macOS-AppleSilicon.zip
           - os: ubuntu-24.04
