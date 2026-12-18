@@ -75,6 +75,8 @@ jobs:
 
       - name: Validate actual bundled engine and local interface
         shell: bash
+        env:
+          NEUROCANVAS_DIAGNOSTIC_FILE: ${{ runner.temp }}/neurocanvas-selftest.log
         run: |
           if [ "${{ matrix.kind }}" = "mac" ]; then
             python -c "import subprocess;subprocess.run(['dist/NeuroCanvas.app/Contents/MacOS/NeuroCanvas','--self-test'],check=True,timeout=240)"
@@ -83,6 +85,13 @@ jobs:
           else
             python -c "import subprocess;subprocess.run(['dist/NeuroCanvas/NeuroCanvas','--self-test'],check=True,timeout=240)"
           fi
+
+      - name: Print local startup diagnostics if package verification fails
+        if: failure()
+        shell: bash
+        run: |
+          logfile="${{ runner.temp }}/neurocanvas-selftest.log"
+          if [ -f "$logfile" ]; then cat "$logfile"; else echo "No startup trace file created."; fi
 
       - name: Package portable release and SHA256
         run: python scripts/package_desktop.py --platform ${{ matrix.kind }} --archive ${{ matrix.archive }}
