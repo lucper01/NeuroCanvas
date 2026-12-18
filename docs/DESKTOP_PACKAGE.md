@@ -1,5 +1,10 @@
 # NeuroCanvas Desktop 0.8 · Complete offline scientific workbench
 
+> **Development status:** packaging and publication are paused. The following
+> download instructions describe the intended distribution, not confirmation
+> that the listed installers have been built or published. For current local
+> work, use the source-development commands near the end of this document.
+
 NeuroCanvas is a cross-platform, locally operated neuroscience and biosignal
 analysis environment. Download one OS-specific archive, extract it, and
 double-click the application. **No Python installation, terminal, hosted engine,
@@ -13,10 +18,10 @@ signals.
 La version Desktop contient **Python, FastAPI, SciPy, NumPy, pandas,
 MNE-Python, NeuroKit2, bioread** et les fichiers de l'interface NeuroCanvas.
 L'application démarre le moteur automatiquement sur une adresse locale
-`127.0.0.1` avec un port libre, ouvre l'interface dans le navigateur par
+`127.0.0.1` avec le port 8765 si disponible (sinon un port libre), ouvre l'interface dans le navigateur par
 défaut et s'y connecte. Les fichiers d'acquisition restent sur l'ordinateur.
 
-Choisir l'archive correspondant à son ordinateur dans
+Une fois les archives validées et publiées, choisir celle correspondant à son ordinateur dans
 [GitHub Releases](https://github.com/lucper01/NeuroCanvas/releases) :
 
 | Système | Archive |
@@ -58,8 +63,7 @@ disponible si le package ne démarre pas.
 The download includes the complete Python scientific engine and all required
 interface assets. Extract the archive, launch the executable or macOS app and
 work exclusively through the visual NeuroCanvas interface. The application
-connects automatically to its own bundled engine on an OS-selected **loopback
-port**; no external Python service or engine folder is necessary.
+connects automatically to its own bundled engine on a preferred **loopback port (8765)** with a free-port fallback; no external Python service or engine folder is necessary.
 
 The small launcher window only opens/stops the engine; it does not contain
 any scientific controls. Those remain in the browser UI.
@@ -118,23 +122,39 @@ recipes before closing the app.
 
 The executable launches a local HTTP server bound to
 `http://127.0.0.1:<available-port>`, not a remote network interface.
-The port varies by launch and is detected automatically by the UI. Do not
+The launcher prefers port 8765 so browser-local language, theme and display preferences can persist across normal restarts. An occupied port is left untouched; the launcher falls back to a free port, which has a different browser storage origin. The UI detects the port automatically. Do not
 open arbitrary external sites with a manually enabled permissive local API.
 
 ## For developers
 
 The source is available under the project's MIT license.
 
-To run from source:
+### Local source workflow
+
+Install Python 3.11 (recommended) or 3.12 and Node.js 22 LTS (or a compatible
+version). From the root of the source checkout, run:
 
 ```bash
-cd frontend
-npm install
-npm run build
-cd ..
-python -m pip install -r backend/requirements.txt
-python backend/launcher.py
+python scripts/local_workspace.py setup
+python scripts/local_workspace.py check
+python scripts/local_workspace.py start
 ```
+
+On Windows, replace `python` with `py -3.11` if necessary. Setup downloads
+dependencies into an isolated `.venv` and builds the React interface locally.
+Neither the check nor start command deploys or publishes anything. Check
+runs the real local API and verifies synthetic data, the viewport, a 10 Hz
+EEG Welch PSD peak and the compiled HTML.
+
+For SSH or terminal-only work, use
+`python scripts/local_workspace.py start --no-browser`. Copy the printed
+loopback address into a browser on the same machine, or use Ctrl+C to stop.
+If Tk is installed but cannot open a display, the normal launcher also
+keeps the engine running and displays the URL in the terminal.
+
+The setup process is not a binary installer and the initial dependency
+installation requires internet access. No remote service or separate engine
+folder is needed after setup.
 
 To build a portable executable for the current host system:
 
@@ -148,7 +168,7 @@ The PyInstaller output is in `dist/NeuroCanvas` or
 `.github/workflows/desktop.yml` builds four architecture-specific packages,
 executes a **real executable API+UI self-test**, verifies startup without
 using Python installed by the end user, generates `.sha256` files and
-publishes release archives after successful builds on `main`.
+contains the future release publication workflow. Do not trigger it during the current local-development phase.
 
 A separate Python-engine folder is only needed for **source development**.
 In a published desktop package, the application and its engine are bundled

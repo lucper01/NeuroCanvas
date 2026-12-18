@@ -1,30 +1,36 @@
 # NeuroCanvas
 
-**NeuroCanvas** is an open-source, offline-first scientific workbench for exploring, transforming, visualizing and teaching neurophysiological and peripheral physiological signals. It combines a downloadable, self-contained local desktop application (bundled **Python, MNE-Python, NeuroKit2 and SciPy**) with an installable React/TypeScript PWA for browser-only demonstrations. The complete interactive interface is the analysis workspace in both modes.
+**NeuroCanvas** is an open-source, offline-first scientific workbench for exploring, transforming, visualizing and teaching neurophysiological and peripheral physiological signals. Its intended distribution combines a self-contained local desktop application (bundled **Python, MNE-Python, NeuroKit2 and SciPy**) with an installable React/TypeScript PWA for browser-only demonstrations. The complete interactive interface is the analysis workspace in both modes.
 
 The project is general-purpose and independent of any single experiment or research programme.
 
-## Download NeuroCanvas Desktop (Python included, no setup)
+## Local-first development (Desktop 0.8)
 
-**The recommended way for scientists and laboratories to use every local
-analysis tool** is the all-in-one desktop archive from
-[GitHub Releases](https://github.com/lucper01/NeuroCanvas/releases).
-NeuroCanvas Desktop includes the Python interpreter, MNE-Python,
-NeuroKit2, SciPy, NumPy, pandas, bioread and the complete interactive UI.
+**Deployment and release publication are paused.** The Desktop package remains
+the intended distribution, but this development branch does not publish an
+installer or start hosting services. The existing browser and scientific
+modules remain available from the source checkout.
 
-Download the archive for Windows x64, macOS Apple Silicon, macOS Intel or
-Linux x64; extract it fully and double-click the NeuroCanvas executable
-(or `NeuroCanvas.app` on macOS). The included engine starts on
-`127.0.0.1` and the interface opens automatically in the default browser.
-**No manual folder linking, Python installation or command line is needed.**
-All scientific controls, visualizations and exports remain inside NeuroCanvas.
+To prepare and verify the combined local workspace, install Python 3.11
+(recommended) or 3.12 and Node.js 22 LTS (or compatible), then from the repository root:
 
-No external account or cloud processing service is involved. Researchers can
-keep experimental acquisitions on their own computer and work offline after
-downloading. Large recordings are still subject to documented memory and
-import-size limits; the desktop package does not imply unlimited streaming.
+```bash
+python scripts/local_workspace.py setup
+python scripts/local_workspace.py check
+python scripts/local_workspace.py start
+```
 
-See [Desktop downloads, first launch and supported operating systems](docs/DESKTOP_PACKAGE.md).
+On Windows use `py -3.11` in place of `python` if necessary.
+Setup creates an isolated virtual environment, installs dependencies and builds
+the graphical interface. The initial setup requires dependency downloads; the
+check and start commands use the installed environment without contacting a
+deployment service. The local engine chooses `127.0.0.1:8765` when available,
+otherwise an unused loopback port, and opens NeuroCanvas automatically.
+
+The Desktop build is designed to bundle Python, MNE-Python,
+NeuroKit2, SciPy, NumPy, pandas, bioread and the compiled interface. No engine
+folder selection is required. OS-specific binaries and independent scientific
+validation still require testing. See [local Desktop development](docs/DESKTOP_PACKAGE.md).
 
 ## Modules
 
@@ -158,7 +164,7 @@ The web UI can be installed as a progressive web app on browsers that support in
 
 ## Run the optional scientific Python engine
 
-**Developer/source use only:** the published Desktop packages already contain Python 3.11 and all necessary dependencies. No Python commands or manually linked engine folder are required for ordinary researchers.
+**Developer/source use only:** the intended Desktop packages bundle Python and its dependencies. Use the unified local source workflow above for current development.
 
 For developers who want to run the engine from source, Python 3.11 in a virtual environment is recommended.
 
@@ -186,13 +192,11 @@ The API responds at **http://127.0.0.1:8000/api/health** and the automatically g
 
 The standalone launcher operates **only on loopback** and serves its visual interface and API from the same origin. The local package rejects foreign origins and host headers. The shared-server code remains available to institutions with approved infrastructure, but no public Python hosting platform is used or required by the official NeuroCanvas Desktop distribution. Never upload identifiable human-subject data to an unapproved remote engine.
 
-## Deploy the PWA on GitHub Pages
+## Distribution status
 
-The repository includes a workflow at `.github/workflows/pages.yml`. Enable **Settings → Pages → Build and deployment → GitHub Actions** on the repository, and push to `main` (or trigger the workflow manually). When publishing is configured successfully, the frontend should be available at:
-
-https://lucper01.github.io/NeuroCanvas/
-
-GitHub Pages distributes the **browser-only PWA**, not a cloud-hosted scientific Python engine. The download link on the main dashboard leads to the complete local desktop releases. Local Desktop includes both UI and scientific Python, starts automatically and never requires a cloud service. The optional institutional HTTPS connection is for explicitly approved lab deployments, not the public default.
+Website deployment and downloadable release publication are deferred during
+local development. Existing hosting/build configurations are retained for later
+review; do not trigger publication while this work is in progress.
 
 ## Processing and scientific validity
 
@@ -215,7 +219,7 @@ python -m pip install -r requirements-dev.txt
 python -m pytest -q tests
 ```
 
-The GitHub Actions workflows provide a Python test job and a React production build/deployment. Passing tests demonstrate basic computational expectations, **not scientific validation on real recordings**.
+Local unit tests, frontend tests, and the launcher self-test can be run without publication. The launcher checks a deterministic synthetic EEG recording, viewport values and a Welch PSD peak near 10 Hz. Passing tests demonstrate basic computational expectations, **not scientific validation on real recordings**.
 
 ## References
 
