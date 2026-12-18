@@ -22,6 +22,11 @@ on:
 permissions:
   contents: read
 
+# New commits supersede outdated platform builds on the same pull request.
+concurrency:
+  group: desktop-packages-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   package:
     name: Bundle ${{ matrix.archive }}
