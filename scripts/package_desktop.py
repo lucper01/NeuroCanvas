@@ -17,7 +17,7 @@ FRANÇAIS
 2. Windows : double-cliquer sur NeuroCanvas.exe.
    macOS : ouvrir NeuroCanvas.app. Le système peut demander une validation
            d'exécution d'une application non signée.
-   Linux : lancer ./NeuroCanvas (ou le raccourci .desktop s'il est disponible).
+   Linux : lancer ./NeuroCanvas (depuis le dossier décompressé).
 3. L'interface s'ouvre automatiquement dans votre navigateur.
 4. Importer les acquisitions puis utiliser les modules dans NeuroCanvas.
 5. Pour arrêter le moteur, utiliser le bouton dans Personnalisation ou le
@@ -31,7 +31,7 @@ ENGLISH
 1. Extract the entire archive into a folder.
 2. Windows: double-click NeuroCanvas.exe.
    macOS: open NeuroCanvas.app (the unsigned app may require OS approval).
-   Linux: launch ./NeuroCanvas or use the provided desktop shortcut.
+   Linux: launch ./NeuroCanvas directly from the extracted folder.
 3. NeuroCanvas opens automatically in your default web browser.
 4. Import recordings and use all scientific modules through the interface.
 5. Stop the local engine from Personalization or the small launcher window.
@@ -85,15 +85,8 @@ def main() -> None:
     shutil.copyfile(base / "LICENSE", dest / "LICENSE")
 
     if args.platform == "linux":
-        shortcut = """[Desktop Entry]
-Type=Application
-Name=NeuroCanvas
-Comment=Local neuroscience signal research workbench
-Exec=NeuroCanvas
-Terminal=false
-Categories=Science;Education;
-"""
-        (dest / "NeuroCanvas.desktop").write_text(shortcut, encoding="utf-8")
+        # Preserve executable bits. A generic .desktop shortcut cannot
+        # safely use a fixed Exec path for an arbitrary extracted folder.
         with tarfile.open(output, "w:gz") as archive:
             archive.add(dest, arcname="NeuroCanvas", recursive=True)
     elif args.platform == "windows":
