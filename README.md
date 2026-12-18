@@ -1,8 +1,30 @@
 # NeuroCanvas
 
-**NeuroCanvas** is an open-source, offline-first scientific workbench for exploring, transforming, visualizing and teaching neurophysiological and peripheral physiological signals. It combines an installable React/TypeScript progressive web app with an optional local Python processing service based on **MNE-Python**, **NeuroKit2** and **SciPy**.
+**NeuroCanvas** is an open-source, offline-first scientific workbench for exploring, transforming, visualizing and teaching neurophysiological and peripheral physiological signals. It combines a downloadable, self-contained local desktop application (bundled **Python, MNE-Python, NeuroKit2 and SciPy**) with an installable React/TypeScript PWA for browser-only demonstrations. The complete interactive interface is the analysis workspace in both modes.
 
 The project is general-purpose and independent of any single experiment or research programme.
+
+## Download NeuroCanvas Desktop (Python included, no setup)
+
+**The recommended way for scientists and laboratories to use every local
+analysis tool** is the all-in-one desktop archive from
+[GitHub Releases](https://github.com/lucper01/NeuroCanvas/releases).
+NeuroCanvas Desktop includes the Python interpreter, MNE-Python,
+NeuroKit2, SciPy, NumPy, pandas, bioread and the complete interactive UI.
+
+Download the archive for Windows x64, macOS Apple Silicon, macOS Intel or
+Linux x64; extract it fully and double-click the NeuroCanvas executable
+(or `NeuroCanvas.app` on macOS). The included engine starts on
+`127.0.0.1` and the interface opens automatically in the default browser.
+**No manual folder linking, Python installation or command line is needed.**
+All scientific controls, visualizations and exports remain inside NeuroCanvas.
+
+No external account or cloud processing service is involved. Researchers can
+keep experimental acquisitions on their own computer and work offline after
+downloading. Large recordings are still subject to documented memory and
+import-size limits; the desktop package does not imply unlimited streaming.
+
+See [Desktop downloads, first launch and supported operating systems](docs/DESKTOP_PACKAGE.md).
 
 ## Modules
 
@@ -136,7 +158,9 @@ The web UI can be installed as a progressive web app on browsers that support in
 
 ## Run the optional scientific Python engine
 
-Recommended: Python 3.11 in a virtual environment on the same computer as the browser.
+**Developer/source use only:** the published Desktop packages already contain Python 3.11 and all necessary dependencies. No Python commands or manually linked engine folder are required for ordinary researchers.
+
+For developers who want to run the engine from source, Python 3.11 in a virtual environment is recommended.
 
 On Linux/macOS:
 
@@ -160,7 +184,7 @@ python -m uvicorn main:app --host 127.0.0.1 --port 8000
 
 The API responds at **http://127.0.0.1:8000/api/health** and the automatically generated interactive API documentation at **http://127.0.0.1:8000/docs**. Select **Vérifier la connexion** in the web app. When the engine is running, newly imported recordings are processed by Python.
 
-The default `local` engine is intentionally bound to loopback. For **shared research demonstrations**, the optional `shared` engine mode adds signed temporary guest authorizations, per-guest recording isolation, upload and memory caps, time-limited sessions and API rate limits. The shared Docker image fails to boot without a server-side secret. See [Universal Python Engine deployment](docs/PYTHON_ENGINE.md) for Railway/Render configuration, operational limits and essential privacy cautions. **Anonymous guest access is not verified-user authentication and is not intended for identifiable human-subject or regulated health data.**
+The standalone launcher operates **only on loopback** and serves its visual interface and API from the same origin. The local package rejects foreign origins and host headers. The shared-server code remains available to institutions with approved infrastructure, but no public Python hosting platform is used or required by the official NeuroCanvas Desktop distribution. Never upload identifiable human-subject data to an unapproved remote engine.
 
 ## Deploy the PWA on GitHub Pages
 
@@ -168,7 +192,7 @@ The repository includes a workflow at `.github/workflows/pages.yml`. Enable **Se
 
 https://lucper01.github.io/NeuroCanvas/
 
-GitHub Pages serves the **frontend only**, while the Python scientific engine can run locally or as a separately hosted HTTPS service. In **Personalization → Python Engine**, choose browser only, local, configured public cloud or a custom institutional HTTPS endpoint. The public URL can be configured via `frontend/public/engine-config.json` (runtime) or the optional GitHub Actions repository variable `NEUROCANVAS_ENGINE_URL` (build time). **Configuring Railway and setting that repository variable are distinct from publishing the PWA itself.** Details: [Python Engine deployment](docs/PYTHON_ENGINE.md).
+GitHub Pages distributes the **browser-only PWA**, not a cloud-hosted scientific Python engine. The download link on the main dashboard leads to the complete local desktop releases. Local Desktop includes both UI and scientific Python, starts automatically and never requires a cloud service. The optional institutional HTTPS connection is for explicitly approved lab deployments, not the public default.
 
 ## Processing and scientific validity
 

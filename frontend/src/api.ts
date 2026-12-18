@@ -5,11 +5,13 @@ const LOCAL_ROOT = 'http://127.0.0.1:8000/api'
 const CLOUD_ENV = (import.meta.env.VITE_NEUROCANVAS_ENGINE_URL || '').trim()
 let hostedRoot: string | null = CLOUD_ENV ? new URL(CLOUD_ENV).toString() : null
 let ROOT = LOCAL_ROOT
+let bundledRoot: string | null = null
 let guestAuthorization: string | null = null
 
 export type EngineHealth = {
   status:string; engine:string; mne:string; neurokit2:string
   mode?:'local'|'shared'; auth?:'none'|'guest'; max_upload_bytes?:number
+  desktop?:boolean; local_only?:boolean
   features?:string[]
 }
 export function normalizeEngineURL(source:string):string{
@@ -22,7 +24,8 @@ export function normalizeEngineURL(source:string):string{
   return url.origin+'/api'
 }
 export const engineEndpoints={
-  local:LOCAL_ROOT,
+  get local(){return bundledRoot||LOCAL_ROOT},
+  get desktop(){return bundledRoot!==null},
   get cloud(){return hostedRoot ? normalizeEngineURL(hostedRoot) : null},
   get current(){return ROOT},
   get connectedToGuest(){return guestAuthorization!==null}
@@ -62,6 +65,34 @@ export async function connectEngine(address:string):Promise<EngineHealth>{
   guestAuthorization=guest
   return info
 }
+/** The downloadable standalone app bundles the scientific backend and static
+ * interface on one loopback origin. No folder selection or Python setup is
+ * necessary; cloud discovery must never override a local package.
+ */
+export async function connectBundledEngine():Promise<EngineHealth|null>{
+  if(typeof window==='undefined')return null
+  const host=window.location.hostname.toLowerCase()
+  if(!['127.0.0.1','localhost','[::1]'].includes(host))return null
+  try{
+    const origin=window.location.origin
+    const response=await fetch(origin+'/api/health',{
+      signal:AbortSignal.timeout(7000),cache:'no-store'
+    })
+    if(!response.ok)return null
+    const info=await response.json() as EngineHealth
+    if(info.status!=='ok'||info.desktop!==true||info.mode!=='local')return null
+    const health=await connectEngine(origin)
+    if(health.desktop!==true)throw Error('Desktop engine handshake mismatch.')
+    bundledRoot=normalizeEngineURL(origin)
+    return health
+  }catch{return null}
+}
+export async function stopBundledEngine():Promise<void>{
+  if(!bundledRoot||ROOT!==bundledRoot)
+    throw Error('This action is only available in the downloaded local desktop package.')
+  await call<{stopping:boolean}>('/runtime/shutdown',{method:'POST'})
+}
+
 /** Public deploy URL is configuration only; no API secret is stored here.
  * This allows hosted GitHub Pages users to switch to a shared engine without
  * rebuilding the PWA or modifying GitHub Actions variables.
@@ -85,7 +116,7 @@ export async function discoverHostedEngine():Promise<string|null>{
 }
 
 export function disconnectEngine(){
-  ROOT=LOCAL_ROOT
+  ROOT=bundledRoot||LOCAL_ROOT
   guestAuthorization=null
 }
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -110,9 +141,15 @@ export type BackendInfo = RecordingInfo & { session_id: string }
 export const api = {
   health: () => call<EngineHealth>('/health'),
   demo: () => call<BackendInfo>('/demo', { method: 'POST' }),
-  upload: async (file: File, fs?: number) => {
+  upload: async (files: File | File[], fs?: number) => {
+    const selected=Array.isArray(files)?files:[files]
+    if(!selected.length)throw Error('No acquisition selected.')
+    const primary=selected.find(f=>/\.vhdr$/i.test(f.name))||selected[0]
     const form = new FormData()
-    form.append('file', file)
+    form.append('file', primary)
+    for(const companion of selected.filter(f=>f!==primary)){
+      form.append('companions',companion)
+    }
     if (fs) form.append('sampling_rate', String(fs))
     return call<BackendInfo>('/import', { method: 'POST', body: form })
   },

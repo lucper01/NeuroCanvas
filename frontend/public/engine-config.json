@@ -1,4 +1,4 @@
 {
   "engine_url": null,
-  "note": "Public HTTPS Python engine endpoint. Leave null until a shared service is deployed. Never put a token or secret here."
+  "note": "The official NeuroCanvas Python engine is distributed inside the downloadable Desktop packages, not hosted publicly. See GitHub Releases."
 }

@@ -28,7 +28,7 @@ test.describe('Universal Python Engine Manager',()=>{
       await settings.getByRole('radio',{name:/Serveur institutionnel/}).check()
       await settings.getByRole('textbox',{name:'URL du moteur HTTPS'}).fill('https://science.example.org')
       await settings.getByRole('button',{name:'Connecter le moteur'}).click()
-      await expect(page.locator('.status-pill')).toContainText('PYTHON CLOUD')
+      await expect(page.locator('.status-pill')).toContainText('PYTHON REMOTE')
       await expect(settings.getByText('Cloud connecté')).toBeVisible()
       await expect(settings.getByText('MNE 1.9',{exact:false})).toBeVisible()
       await settings.getByRole('radio',{name:/Navigateur uniquement/}).check()
