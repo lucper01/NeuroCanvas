@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import locale
+import multiprocessing
 import os
 from pathlib import Path
 import socket
@@ -17,6 +18,18 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+
+
+def diagnostic(stage: str) -> None:
+    """Opt-in startup trace for packaging CI; never logs recording contents."""
+    destination = os.getenv("NEUROCANVAS_DIAGNOSTIC_FILE", "")
+    if not destination:
+        return
+    try:
+        with Path(destination).open("a", encoding="utf-8") as output:
+            output.write(f"{time.monotonic():.3f} {stage}\n")
+    except OSError:
+        pass
 
 
 def bundle_root() -> Path:
@@ -127,6 +140,10 @@ def native_control_window(url: str, server, server_thread: threading.Thread) -> 
 
 
 def run(argv: list[str] | None = None) -> int:
+    # Frozen Windows scientific dependencies may spawn multiprocessing workers.
+    # This must run before heavy scientific imports to avoid recursive GUI launch.
+    multiprocessing.freeze_support()
+    diagnostic("run-entered")
     import argparse
     parser = argparse.ArgumentParser(description="NeuroCanvas all-in-one offline workspace")
     parser.add_argument("--self-test", action="store_true",
@@ -134,6 +151,7 @@ def run(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-browser", action="store_true",
                         help="Do not launch a system browser (developer use).")
     args = parser.parse_args(argv)
+    diagnostic("parsed-arguments selftest=" + str(args.self_test))
 
     dist = interface_directory()
     if not (dist / "index.html").is_file() or not (dist / "assets").is_dir():
@@ -146,12 +164,16 @@ def run(argv: list[str] | None = None) -> int:
     os.environ["NEUROCANVAS_ENGINE_MODE"] = "local"
     os.environ["NEUROCANVAS_DESKTOP"] = "1"
 
+    diagnostic("importing-uvicorn-main")
     import uvicorn
     from main import app
     from desktop_app import configure_desktop_app
+    diagnostic("scientific-api-imported")
 
+    diagnostic("selecting-loopback-port")
     listener = select_free_port()
     port = listener.getsockname()[1]
+    diagnostic("loopback-port-bound")
     url = f"http://127.0.0.1:{port}"
 
     server = uvicorn.Server(uvicorn.Config(
@@ -160,35 +182,45 @@ def run(argv: list[str] | None = None) -> int:
         timeout_keep_alive=5, workers=1,
     ))
     configure_desktop_app(app, dist, port, lambda: setattr(server, "should_exit", True))
+    diagnostic("desktop-app-configured")
     worker = threading.Thread(target=lambda: server.run(sockets=[listener]),
                               name="neurocanvas-local-engine", daemon=True)
     try:
         worker.start()
+        diagnostic("server-worker-started")
         wait_ready(url, server)
+        diagnostic("http-health-ready")
         if args.self_test:
             # Exercise the actual packed API over HTTP rather than mocking it.
+            diagnostic("selftest-running-demo")
             request = urllib.request.Request(url + "/api/demo", method="POST")
             with urllib.request.urlopen(request, timeout=30) as reply:
                 demo = json.load(reply)
+            diagnostic("selftest-demo-ready")
             with urllib.request.urlopen(url + "/api/sessions/" +
                                         demo["session_id"], timeout=30) as reply:
                 metadata = json.load(reply)
+            diagnostic("selftest-metadata-ready")
             with urllib.request.urlopen(url + "/", timeout=15) as reply:
                 index = reply.read()
+            diagnostic("selftest-interface-ready")
             if not (metadata.get("channels") and b"NeuroCanvas" in index):
                 raise RuntimeError("Bundled frontend/API verification failed.")
             print(json.dumps({"ok": True, "mode": "local", "gui": "browser",
                               "channels": len(metadata["channels"]),
                               "bundled_frontend": True}), flush=True)
+            diagnostic("selftest-success")
             return 0
         if not args.no_browser:
             open_workspace(url)
         native_control_window(url, server, worker)
         return 0
     finally:
+        diagnostic("shutdown-entered")
         server.should_exit = True
         worker.join(timeout=12)
         listener.close()
+        diagnostic("shutdown-completed")
 
 
 def main() -> None:
