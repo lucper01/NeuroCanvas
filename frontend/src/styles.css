@@ -505,3 +505,37 @@ button:focus-visible,input:focus-visible,select:focus-visible,
   .bids-file-list button{width:100%;justify-content:center}
 }
 @media(prefers-reduced-motion:reduce){.sync-nav button{transition:none}}
+
+
+/* NeuroCanvas Desktop 0.8 - all-in-one scientific workbench */
+.desktop-download-banner{
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:18px 22px;margin:0 0 16px;
+  background:linear-gradient(112deg,#eef8fa,#f2effc);
+  border:1px solid #bfd8e4;border-radius:14px;color:#23455b
+}
+.desktop-download-banner>div{flex:1;min-width:0}
+.desktop-download-banner strong{display:block;font-weight:800;font-size:13px;
+  letter-spacing:-.02em}
+.desktop-download-banner p{font-size:11px;line-height:1.55;
+  margin:7px 0 0;color:#526677;max-width:680px}
+.desktop-download-banner button{display:inline-flex;align-items:center;
+  gap:8px;white-space:nowrap;min-height:40px}
+.desktop-engine-ready{
+  display:flex;align-items:flex-start;gap:11px;padding:13px 15px;
+  border:1px solid #add5c9;border-radius:10px;
+  background:#e9f5f2;color:#195a50;font-size:12px;line-height:1.7
+}
+.desktop-engine-ready svg{flex-shrink:0;margin-top:3px}
+.desktop-stop{display:inline-flex;align-items:center;gap:8px;
+  min-height:38px;margin-top:9px}
+.theme-dark .desktop-download-banner{
+  background:linear-gradient(112deg,#1d3046,#2b2749);
+  border-color:#425677;color:#e3efff
+}
+.theme-dark .desktop-download-banner p{color:#b4c7e0}
+.theme-dark .desktop-engine-ready{background:#1b3435;border-color:#3a776c;color:#b6f3dc}
+@media(max-width:620px){
+  .desktop-download-banner{flex-direction:column;align-items:stretch;padding:14px 16px}
+  .desktop-download-banner button{justify-content:center;width:100%}
+}
