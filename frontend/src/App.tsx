@@ -304,10 +304,10 @@ export default function App() {
         activate(restored.info, null, restored); success('Session locale restaurée.')
       } else if (/\.(edf|bdf|vhdr)$/i.test(primary.name)) {
         let importedByPython = false
-        if (connected && /\.(edf|bdf)$/i.test(primary.name) &&
+        if (connected && /\.(edf|bdf|vhdr)$/i.test(primary.name) &&
           allowSharedTransfer()) {
           try {
-            const parsed = await api.upload(primary)
+            const parsed = await api.upload(/\.vhdr$/i.test(primary.name)?files:primary)
             activate(parsed, parsed.session_id)
             success('Fichier complet analysé par le moteur scientifique Python.')
             importedByPython = true
@@ -317,7 +317,7 @@ export default function App() {
         }
         if (!importedByPython) {
           const parsed = await importScientificFiles(files)
-          if (connected && /\.(edf|bdf)$/i.test(primary.name)) {
+          if (connected && /\.(edf|bdf|vhdr)$/i.test(primary.name)) {
             parsed.info.warnings.unshift('Le moteur Python n’a pas pu importer ce fichier : aperçu navigateur utilisé à la place.')
           }
           activate(parsed.info, null, parsed)
