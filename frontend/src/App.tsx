@@ -22,7 +22,7 @@ import { auditHTML, auditJSON, buildAuditData } from './scientificReport'
 import { loadPreferences, savePreferences, resolveLanguage, localizeTree } from './localization'
 import type { Preferences } from './localization'
 import { demo, importCSV, applySteps, viewport, spectrum, spectrogram, erp, fourier } from './engine'
-import { api, connectEngine, disconnectEngine, downloadFromEngine, discoverHostedEngine, engineEndpoints } from './api'
+import { api, connectEngine, connectBundledEngine, disconnectEngine, downloadFromEngine, stopBundledEngine, engineEndpoints } from './api'
 import type { EngineHealth } from './api'
 import { importScientificFiles } from './browserFormats'
 import TriggerStudio from './TriggerStudio'
@@ -138,8 +138,7 @@ export default function App() {
   const [remote, setRemote] = useState<string | null>(null)
   const [remoteInfo, setRemoteInfo] = useState<RecordingInfo | null>(null)
   const [connected, setConnected] = useState(false)
-  const [engineTarget, setEngineTarget] = useState<'browser'|'local'|'cloud'|'custom'>(
-    engineEndpoints.cloud ? 'cloud' : 'browser')
+  const [engineTarget, setEngineTarget] = useState<'browser'|'local'|'custom'>('browser')
   const [customEngineURL, setCustomEngineURL] = useState('')
   const [engineHealth, setEngineHealth] = useState<EngineHealth | null>(null)
   const [activeEngineURL, setActiveEngineURL] = useState<string | null>(null)
@@ -220,9 +219,8 @@ export default function App() {
   const badChannels = info?.bad_channels || []
   const badSegments = info?.bad_segments || []
 
-  const engineAddress = (target: 'browser'|'local'|'cloud'|'custom') =>
-    target === 'local' ? engineEndpoints.local :
-    target === 'cloud' ? engineEndpoints.cloud : target === 'custom' ? customEngineURL : null
+  const engineAddress = (target: 'browser'|'local'|'custom') =>
+    target === 'local' ? engineEndpoints.local : target === 'custom' ? customEngineURL : null
   const ping = useCallback(async () => {
     setChecking(true)
     try {
@@ -249,16 +247,13 @@ export default function App() {
   },[engineTarget,customEngineURL,success,error])
   useEffect(()=>{
     let active=true
-    void discoverHostedEngine().then(url=>{
-      if(!active||!url)return
-      setEngineTarget(current=>current==='browser'?'cloud':current)
-      void connectEngine(url).then(health=>{
-        if(!active)return
-        setConnected(true);setEngineHealth(health);setActiveEngineURL(engineEndpoints.current)
-      }).catch(()=>{
-        if(active){setConnected(false);setEngineHealth(null)}
-      })
-    })
+    // A standalone NeuroCanvas archive serves UI and API on the same origin.
+    // Automatically attach bundled Python before any optional external endpoint.
+    void connectBundledEngine().then(health=>{
+      if(!active||!health)return
+      setEngineTarget('local')
+      setConnected(true);setEngineHealth(health);setActiveEngineURL(engineEndpoints.current)
+    }).catch(()=>{ /* The browser-only PWA remains fully usable. */ })
     return()=>{active=false}
   },[])
 
@@ -272,6 +267,18 @@ export default function App() {
     setQcReport(null); setQualityMatrix(null); setPendingRecipe(null); setBidsBundle(null); setExcludeMarked(false); setTraces([]); setRawTraces([]); setPsd(null); setFftData(null); setTfr(null); setEvoked(null); setPhysio(null); setAdvancedOutput(null)
   }
   const loadDemo = () => { const rec = demo(demoRate, 40, alpha, noise, demoTone); activate(rec.info, null, rec); success('Démonstration synthétique chargée.') }
+  const stopDesktop=async()=>{
+    if(!engineHealth?.desktop)return
+    if(!window.confirm(locale==='fr'?
+      'Arrêter le moteur Python intégré ? La session en mémoire sera perdue.':
+      'Stop the bundled Python engine? In-memory session data will be lost.'))return
+    try{
+      await stopBundledEngine()
+      setConnected(false);setRemote(null);setRemoteInfo(null)
+      success(locale==='fr'?'Moteur arrêté. Vous pouvez fermer cet onglet.':
+        'Engine stopped. You can close this tab.')
+    }catch(e){error(e)}
+  }
   const loadPythonDemo = async () => {
     setBusy(true)
     try {
@@ -682,9 +689,11 @@ export default function App() {
       })}</nav>
       <div className="side-bottom"><div className={'connection ' + (connected ? 'online' : '')}>
         {connected ? <Wifi size={16} /> : <WifiOff size={16} />}
-        <div><strong>{connected ? 'Python engine ready' : 'Browser mode'}</strong>
-          <small>{connected ? (engineHealth?.mode==='shared'?'Cloud · MNE · NeuroKit2':'Local · MNE · NeuroKit2') :
-            'Offline-capable exploration'}</small></div>
+        <div><strong>{engineHealth?.desktop?'NeuroCanvas Local · Ready':
+          connected ? 'Python engine ready' : 'Browser mode'}</strong>
+          <small>{engineHealth?.desktop?'MNE · NeuroKit2 · SciPy · 100 % local':
+            connected ? (engineHealth?.mode==='shared'?'Remote Python':'Local Python · MNE · NeuroKit2') :
+              'Offline-capable exploration'}</small></div>
       </div><button className="plain" onClick={() => void ping()} disabled={checking}>
         <RefreshCw size={15} className={checking ? 'spin' : ''} /> Vérifier la connexion</button>
       <button className="plain" onClick={()=>setSettingsOpen(true)}>
@@ -722,12 +731,12 @@ export default function App() {
             <div className="preference-options">
               {([
                 {id:'browser',title:'Navigateur uniquement',desc:'Aucune donnée transmise au serveur'},
-                {id:'local',title:'Moteur local',desc:'Python sur cet ordinateur (127.0.0.1:8000)'},
-                ...(engineEndpoints.cloud?[{id:'cloud',title:'Moteur public NeuroCanvas',
-                  desc:'Service hébergé pour tous les utilisateurs'}]:[]),
-                {id:'custom',title:'Serveur institutionnel ou personnalisé',
-                  desc:'API Python HTTPS de votre laboratoire'}
-              ] as {id:'browser'|'local'|'cloud'|'custom';title:string;desc:string}[]).map(option=>
+                {id:'local',title:engineHealth?.desktop?'Moteur Python intégré (automatique)':'Moteur Python local',
+                  desc:engineHealth?.desktop?'Inclus dans cette application, sans dossier à sélectionner':
+                    'Démarrer un moteur Python sur cet ordinateur (127.0.0.1:8000)'},
+                {id:'custom',title:'Serveur institutionnel (option avancée)',
+                  desc:'API Python HTTPS approuvée par votre laboratoire'}
+              ] as {id:'browser'|'local'|'custom';title:string;desc:string}[]).map(option=>
                 <label className={'preference-choice '+(engineTarget===option.id?'selected':'')} key={option.id}>
                   <input type="radio" name="engine-target" checked={engineTarget===option.id}
                     onChange={()=>setEngineTarget(option.id)}/>
@@ -738,8 +747,16 @@ export default function App() {
             {engineTarget==='custom'&&<label className="engine-url-label">URL du moteur HTTPS
               <input inputMode="url" placeholder="https://python.example.org" value={customEngineURL}
                 onChange={e=>setCustomEngineURL(e.target.value)}/></label>}
-            {engineTarget==='cloud'&&!engineEndpoints.cloud&&<p>Aucun moteur public configuré par l’hébergeur.</p>}
-            <p className="preferences-note">Un traitement sur serveur distant implique l’envoi de l’acquisition vers ce serveur. Ne transférez pas de données identifiantes ou sensibles sans autorisation et cadre de protection adéquat.</p>
+            {engineHealth?.desktop&&<div className="desktop-engine-ready">
+              <ShieldCheck size={18}/><span>Python, MNE, SciPy et NeuroKit2 sont inclus et démarrés automatiquement.
+                Vous n’avez aucun dossier à relier et les acquisitions ne quittent pas cet ordinateur.</span>
+            </div>}
+            <p className="preferences-note">L’application locale traite vos acquisitions sur votre ordinateur.
+              Si vous sélectionnez volontairement un serveur institutionnel distant, les fichiers lui seront transférés après votre confirmation.</p>
+            {!engineHealth?.desktop&&<button className="outline" type="button" onClick={()=>window.open(
+              'https://github.com/lucper01/NeuroCanvas/releases','_blank','noopener,noreferrer')}>
+              <Download size={16}/> Télécharger NeuroCanvas avec Python inclus
+            </button>}
             <div className="engine-actions">
               <button className="primary" disabled={checking||
                 (engineTarget==='custom'&&!customEngineURL.trim())}
@@ -750,6 +767,9 @@ export default function App() {
             </div>
             {connected&&<p className="preferences-note">Serveur : {activeEngineURL} ·
               MNE {engineHealth?.mne} · NeuroKit2 {engineHealth?.neurokit2}</p>}
+            {engineHealth?.desktop&&<button className="outline desktop-stop" onClick={()=>void stopDesktop()}>
+              <X size={15}/> Arrêter NeuroCanvas sur cet ordinateur
+            </button>}
           </div>
           <div className="preferences-group"><h3>Apparence</h3>
             <p>Thème visuel</p>
@@ -798,14 +818,15 @@ export default function App() {
       <header className="topbar">
         <div className="top-left"><button className="mobile-menu icon-button" onClick={() => setMenu(true)} aria-label="Menu"><Menu size={22} /></button>
           <span className="breadcrumbs">Workspace <span>/</span> {TABS.find(x => x.id === tab)?.title}</span></div>
-        <div className="top-right"><span className={'status-pill ' + (connected ? 'ready' : '')}>{connected ? (engineHealth?.mode==='shared'?'PYTHON CLOUD':'PYTHON LOCAL') : 'BROWSER ONLY'}</span>
+        <div className="top-right"><span className={'status-pill ' + (connected ? 'ready' : '')}>{engineHealth?.desktop?'DESKTOP · LOCAL':
+  connected ? (engineHealth?.mode==='shared'?'PYTHON REMOTE':'PYTHON LOCAL') : 'BROWSER ONLY'}</span>
           <button className="outline small personalization-button" title="Ouvrir les préférences" aria-label="Personnalisation"
             onClick={() => setSettingsOpen(true)}><Settings2 size={16}/><span>Personnalisation</span><span className="language-mini">{locale.toUpperCase()}</span></button>
           <button className="primary small" onClick={() => fileInput.current?.click()}><FileUp size={15} /> Importer</button>
         </div>
       </header>
       <div className="workspace">
-        <div className="page-heading"><div className="eyebrow">NEUROSCIENCE WORKBENCH / V0.7</div>
+        <div className="page-heading"><div className="eyebrow">NEUROSCIENCE WORKBENCH / V0.8</div>
           <h1>{tab === 'overview' ? 'Your signal workspace' : TABS.find(x => x.id === tab)?.title}</h1>
           <p>{tab === 'overview' ? 'Explorer, comprendre et transformer des signaux biomédicaux dans un même environnement.'
             : TABS.find(x => x.id === tab)?.subtitle}</p>
@@ -816,6 +837,15 @@ export default function App() {
         <input type="file" ref={sessionInput} hidden accept=".json" onChange={onFile} />
 
         {tab === 'overview' && <>
+          {!engineHealth?.desktop&&<div className="desktop-download-banner">
+            <div><strong>NeuroCanvas Desktop · analyses scientifiques locales</strong>
+              <p>Une application complète pour Windows, macOS et Linux : Python, MNE, NeuroKit2
+                et SciPy inclus. Aucune installation Python ni sélection de dossier.</p></div>
+            <button className="primary" onClick={()=>window.open(
+              'https://github.com/lucper01/NeuroCanvas/releases','_blank','noopener,noreferrer')}>
+              <Download size={17}/> Télécharger
+            </button>
+          </div>}
           <NeuroDashboard locale={locale} info={info} traces={traces} psd={psd}
             onExplore={()=>setTab('explorer')}
             onImport={()=>fileInput.current?.click()}
@@ -1264,10 +1294,10 @@ export default function App() {
         {tab === 'help' && <>
           <Panel title="Getting started" description="NeuroCanvas combine exploration web et analyse scientifique locale">
             <div className="help-grid"><div><h4>1. Démarrer</h4><p>Ouvrir la démonstration, inventorier plusieurs EDF/BDF/BrainVision/CSV, ou importer une acquisition. Pour un CSV sans temps, renseigner la fréquence d'échantillonnage.</p></div>
-              <div><h4>2. Python facultatif</h4><p>La PWA fonctionne sans moteur externe. Pour les traitements MNE/NeuroKit2, démarrer Python localement puis sélectionner le moteur local dans Personnalisation. Aucun serveur distant n'est nécessaire.</p></div>
+              <div><h4>2. Python intégré dans l’application locale</h4><p>Télécharger NeuroCanvas Desktop dans l’onglet GitHub Releases. Le moteur Python, MNE et NeuroKit2 démarrent automatiquement à l’ouverture, sans terminal et sans relier de dossier. Le site web conserve un mode navigateur sans Python.</p></div>
               <div><h4>3. Explorer</h4><p>Sélectionner les voies, parcourir l'enregistrement, ajouter des marqueurs, puis appliquer les traitements.</p></div>
               <div><h4>4. Documenter</h4><p>Exporter recettes JSON, contrôle qualité multicanal et rapport scientifique HTML/JSON. Conserver les acquisitions originales et vérifier toute métadonnée sensible.</p></div></div>
-            <pre className="code-preview">{"cd backend\npython -m venv .venv\n# activer .venv selon votre système\npip install -r requirements.txt\nuvicorn main:app --host 127.0.0.1 --port 8000"}</pre>
+            <p className="note">Les commandes Python manuelles sont réservées aux développeurs. Pour l’utilisateur, toutes les analyses se pilotent dans NeuroCanvas.</p>
             <button className="outline" onClick={() => void ping()}><RefreshCw size={15}/> Tester le moteur Python</button>
           </Panel>
           <Panel title="Formats, standards et limites">
