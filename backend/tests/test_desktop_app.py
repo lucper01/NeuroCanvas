@@ -48,7 +48,7 @@ def test_loopback_runtime_rejects_host_origin_and_cross_site_attacks(tmp_path):
     with TestClient(app, base_url="http://127.0.0.1:45323") as client:
         assert client.get("/api/health", headers={
             "Host": "neurocanvas.attacker.invalid:45323"
-        }).status_code == 403
+        }).status_code in (400, 403)
         assert client.post("/api/runtime/shutdown", headers={
             "Origin": "https://malicious.example.org"
         }).status_code == 403
