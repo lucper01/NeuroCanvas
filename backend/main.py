@@ -163,22 +163,48 @@ def health():
 
 
 @app.post("/api/import")
-async def import_file(file: UploadFile = File(...), sampling_rate: float | None = Form(default=None)):
+async def import_file(file: UploadFile = File(...),
+                      companions: list[UploadFile] | None = File(default=None),
+                      sampling_rate: float | None = Form(default=None)):
+    """Read an acquisition and optional BrainVision companion files locally.
+
+    Uploaded files are confined to an ephemeral directory. They are never
+    placed inside the frontend, GitHub Pages or a shared persistent store.
+    """
     if sampling_rate is not None and not 0 < sampling_rate <= 100_000:
         raise HTTPException(422, "Sampling rate must be positive and <= 100000 Hz.")
-    filename = Path(file.filename or "recording").name
-    if filename in {"", ".", ".."}:
-        raise HTTPException(422, "Invalid file name.")
+    uploads = [file, *(companions or [])]
+    if len(uploads) > 8:
+        raise HTTPException(422, "Too many companion files.")
+    names = []
+    for item in uploads:
+        filename = item.filename or ""
+        if (not filename or filename in {".", ".."} or
+                "/" in filename or "\\" in filename or
+                len(filename) > 240 or "\x00" in filename):
+            raise HTTPException(422, "Invalid acquisition file name.")
+        if filename.casefold() in {value.casefold() for value in names}:
+            raise HTTPException(422, "Duplicate file names.")
+        names.append(filename)
+    if len(uploads) > 1:
+        if not names[0].lower().endswith(".vhdr"):
+            raise HTTPException(422, "Companion-file upload is only supported for BrainVision VHDR.")
+        if any(not name.lower().endswith((".eeg", ".dat", ".vmrk")) for name in names[1:]):
+            raise HTTPException(422, "Unsupported BrainVision companion file.")
     with tempfile.TemporaryDirectory(prefix="neurocanvas_") as directory:
-        target = Path(directory) / filename
         size = 0
-        with target.open("wb") as dest:
-            while content := await file.read(1024 * 1024):
-                size += len(content)
-                if size > MAX_UPLOAD:
-                    raise HTTPException(413, "File exceeds 150 MB upload limit.")
-                dest.write(content)
-        recording = guard(lambda: load_recording(target, sampling_rate, Path(directory)))
+        for item, name in zip(uploads, names):
+            target = Path(directory) / name
+            with target.open("wb") as dest:
+                while content := await item.read(1024 * 1024):
+                    size += len(content)
+                    if size > MAX_UPLOAD:
+                        raise HTTPException(
+                            413, "Selected files exceed the configured local import limit."
+                        )
+                    dest.write(content)
+        recording = guard(lambda: load_recording(
+            Path(directory) / names[0], sampling_rate, Path(directory)))
     key = store_session(recording)
     return {"session_id": key, **recording.metadata()}
 
