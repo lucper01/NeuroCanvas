@@ -6,6 +6,7 @@ selection or network connection is required after download.
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import locale
 import multiprocessing
@@ -18,6 +19,8 @@ import time
 import urllib.error
 import urllib.request
 import webbrowser
+
+_LOG_STREAMS = []
 
 
 def diagnostic(stage: str) -> None:
@@ -164,6 +167,21 @@ def run(argv: list[str] | None = None) -> int:
     os.environ["NEUROCANVAS_ENGINE_MODE"] = "local"
     os.environ["NEUROCANVAS_DESKTOP"] = "1"
 
+    if sys.platform == "win32":
+        # Uvicorn on a Windows desktop must accept prebound sockets from a
+        # background thread. The Proactor loop can leave a port in LISTENING
+        # state without handling incoming requests. Use Selector for this local
+        # single-client server (no subprocesses are launched).
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+        diagnostic("windows-selector-event-loop")
+        # A PyInstaller --windowed executable has no attached console, so
+        # stdout/stderr may be None and log handlers can fail to initialize.
+        for stream in ("stdout", "stderr"):
+            if getattr(sys, stream) is None:
+                handle = open(os.devnull, "w", encoding="utf-8")
+                _LOG_STREAMS.append(handle)
+                setattr(sys, stream, handle)
+        diagnostic("windows-headless-streams-configured")
     diagnostic("importing-uvicorn-main")
     import uvicorn
     from main import app
@@ -230,11 +248,14 @@ def main() -> None:
         # No raw recording content is sent anywhere. The message is local.
         message = f"NeuroCanvas could not start: {exc}"
         print(message, file=sys.stderr)
-        try:
-            import tkinter.messagebox as messagebox
-            messagebox.showerror("NeuroCanvas", message)
-        except Exception:
-            pass
+        # A CI self-test or headless run must never display a modal error
+        # dialog: that would hang automation instead of reporting the failure.
+        if "--self-test" not in sys.argv and "--no-browser" not in sys.argv:
+            try:
+                import tkinter.messagebox as messagebox
+                messagebox.showerror("NeuroCanvas", message)
+            except Exception:
+                pass
         raise SystemExit(1)
 
 
