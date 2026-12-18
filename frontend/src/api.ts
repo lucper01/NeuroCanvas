@@ -141,9 +141,15 @@ export type BackendInfo = RecordingInfo & { session_id: string }
 export const api = {
   health: () => call<EngineHealth>('/health'),
   demo: () => call<BackendInfo>('/demo', { method: 'POST' }),
-  upload: async (file: File, fs?: number) => {
+  upload: async (files: File | File[], fs?: number) => {
+    const selected=Array.isArray(files)?files:[files]
+    if(!selected.length)throw Error('No acquisition selected.')
+    const primary=selected.find(f=>/\.vhdr$/i.test(f.name))||selected[0]
     const form = new FormData()
-    form.append('file', file)
+    form.append('file', primary)
+    for(const companion of selected.filter(f=>f!==primary)){
+      form.append('companions',companion)
+    }
     if (fs) form.append('sampling_rate', String(fs))
     return call<BackendInfo>('/import', { method: 'POST', body: form })
   },
