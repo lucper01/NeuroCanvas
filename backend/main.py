@@ -155,6 +155,8 @@ def health():
     return {"status": "ok", "engine": "Python / SciPy", "mne": mne.__version__,
             "neurokit2": neurokit2.__version__,
             "mode": ENGINE_MODE, "auth": "guest" if ENGINE_MODE == "shared" else "none",
+            "desktop": os.getenv("NEUROCANVAS_DESKTOP") == "1",
+            "local_only": ENGINE_MODE == "local",
             "max_upload_bytes": MAX_UPLOAD,
             "features": ["mne", "neurokit2", "scipy", "bioread", "triggers", "epochs"],
             "note": "Scientific research only, no clinical diagnostics."}
